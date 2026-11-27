@@ -1,5 +1,5 @@
 #pragma once
-
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
 #include "ListType.h"
@@ -27,25 +27,6 @@ namespace Engine::DataStructure {
 			pushBack(node);
 		}
 
-		List(const List&) = delete;
-		List& operator=(const List&) = delete;
-
-		List(List&& other) noexcept
-			: head(std::exchange(other.head, nullptr)),
-			tail(std::exchange(other.tail, nullptr)),
-			count(std::exchange(other.count, 0)) {
-		}
-
-		List& operator=(List&& other) noexcept {
-			if (this != &other) {
-				clear();
-				head = std::exchange(other.head, nullptr);
-				tail = std::exchange(other.tail, nullptr);
-				count = std::exchange(other.count, 0);
-			}
-			return *this;
-		}
-
 		~List() { clear(); }
 
 		bool isEmpty() const { return count == 0; }
@@ -71,6 +52,36 @@ namespace Engine::DataStructure {
 			count = 0;
 		}
 
+		const Node* search(const DataType& value) const
+		{
+			const Node* current = head;
+
+			while (current != nullptr) {
+				if (current->getValue() == value) {
+					return current;
+				}
+
+				current = current->getNext();
+			}
+
+			return nullptr;
+		}
+
+		template<typename Predicate>
+		const Node* searchIf(Predicate predicate) const
+		{
+			const Node* current = head;
+
+			while (current != nullptr) {
+				if (predicate(current->getValue())) {
+					return current;
+				}
+
+				current = current->getNext();
+			}
+
+			return nullptr;
+		}
 
 		bool pushFront(DataType value) {
 			Node* node = new Node(std::move(value));
@@ -310,8 +321,6 @@ namespace Engine::DataStructure {
 			return true;
 		}
 
-		// Inserts so that `node` ends up at position `index`.
-		// On false the list took no ownership.
 		bool push(DataType value, int index) {
 			Node* node = new Node(std::move(value));
 
@@ -411,6 +420,37 @@ namespace Engine::DataStructure {
 			--count;
 
 			return true;
+		}
+
+		const Node* search(const DataType& value) const
+		{
+			const Node* current = head;
+
+			while (current != nullptr) {
+				if (current->getData() == value) {
+					return current;
+				}
+
+				current = current->getNext();
+			}
+
+			return nullptr;
+		}
+
+		template<typename Predicate>
+		const Node* searchIf(Predicate predicate) const
+		{
+			const Node* current = head;
+
+			while (current != nullptr) {
+				if (predicate(current->getValue())) {
+					return current;
+				}
+
+				current = current->getNext();
+			}
+
+			return nullptr;
 		}
 	};
 }

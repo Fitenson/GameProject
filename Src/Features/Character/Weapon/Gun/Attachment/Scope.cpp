@@ -1,6 +1,6 @@
 #include "Scope.h"
 
-Scope::Scope(float extraRange) : extraRange(extraRange) {}
+Scope::Scope(const std::string& name, float extraRange) : GunPart(name), extraRange(extraRange) {}
 
 float Scope::length() const { return 0.0f; }
 void Scope::modify(GunStats& stats) const { stats.bulletRange += extraRange; }

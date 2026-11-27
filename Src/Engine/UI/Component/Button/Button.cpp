@@ -25,6 +25,11 @@ namespace Engine::UI {
         this->bounds = bounds;
     }
 
+    void Button::setLabel(const std::string& label) { this->label = label; }
+
+    void Button::modifier(const Modifier& style) { this->style = style; }
+
+
     void Button::update() {
         clicked = false;
 

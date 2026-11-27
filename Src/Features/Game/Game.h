@@ -1,24 +1,26 @@
 #pragma once
-
 #include "Engine/Core.h"
 #include "GameState.h"
 #include "GameContext.h"
+#include "State/StageCompleteState.h"
+#include "State/GameOverState.h"
+#include "State/LoadingState.h"
+#include "State/PlayingState.h"
+#include "State/PausedState.h"
+
+class GameVisitor;
 
 class Game
 {
 public:
-	explicit Game(Engine::Application& app);
+    Game(Engine::Application& app);
 
-	void update(float deltaTime);
-	void render();
+    GameFSM::Instance& getState();
+    GameContext& getContext();
 
-	template<typename State>
-	bool isState() { return state.isActive<State>(); }
-
-	template<typename State>
-	void changeState() { state.changeTo<State>(); }
+    void accept(GameVisitor& visitor);
 
 private:
-	GameContext context;
-	GameFSM::Instance state;
+    GameContext context;
+    GameFSM::Instance state;
 };

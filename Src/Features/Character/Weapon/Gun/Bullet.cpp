@@ -6,12 +6,15 @@ Bullet::Bullet(const Vector2& position, const Vector2& direction, float speed, f
 
 void Bullet::update(float deltaTime)
 {
-	const float step = speed * deltaTime;
-	position.x += direction.x * step;
-	position.y += direction.y * step;
+    const float step = speed * deltaTime;
 
-	remainingDistance -= step;
-	if (remainingDistance <= 0.0f) alive = false;
+    position.x += direction.x * step;
+    position.y += direction.y * step;
+
+    remainingDistance -= step;
+
+    if (remainingDistance <= 0.0f)
+        alive = false;
 }
 
 void Bullet::render(Engine::Graphics::Renderer& renderer) const

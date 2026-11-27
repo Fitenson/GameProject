@@ -1,0 +1,46 @@
+{
+	"sources" : 
+	[
+		{
+			"file" : "C:/Users/fiten/source/repos/GameProject/build/_deps/raylib-subbuild/CMakeFiles/raylib-populate"
+		},
+		{
+			"file" : "C:/Users/fiten/source/repos/GameProject/build/_deps/raylib-subbuild/CMakeFiles/37d5760ce87e4bdaf1e5090cef9787ec/raylib-populate.rule"
+		},
+		{
+			"file" : "C:/Users/fiten/source/repos/GameProject/build/_deps/raylib-subbuild/CMakeFiles/1bd63a14e230009e7bac70688f996faf/raylib-populate-complete.rule"
+		},
+		{
+			"file" : "C:/Users/fiten/source/repos/GameProject/build/_deps/raylib-subbuild/CMakeFiles/747aba3ebb5778b26f5071e255a51d5d/raylib-populate-build.rule"
+		},
+		{
+			"file" : "C:/Users/fiten/source/repos/GameProject/build/_deps/raylib-subbuild/CMakeFiles/747aba3ebb5778b26f5071e255a51d5d/raylib-populate-configure.rule"
+		},
+		{
+			"file" : "C:/Users/fiten/source/repos/GameProject/build/_deps/raylib-subbuild/CMakeFiles/747aba3ebb5778b26f5071e255a51d5d/raylib-populate-download.rule"
+		},
+		{
+			"file" : "C:/Users/fiten/source/repos/GameProject/build/_deps/raylib-subbuild/CMakeFiles/747aba3ebb5778b26f5071e255a51d5d/raylib-populate-install.rule"
+		},
+		{
+			"file" : "C:/Users/fiten/source/repos/GameProject/build/_deps/raylib-subbuild/CMakeFiles/747aba3ebb5778b26f5071e255a51d5d/raylib-populate-mkdir.rule"
+		},
+		{
+			"file" : "C:/Users/fiten/source/repos/GameProject/build/_deps/raylib-subbuild/CMakeFiles/747aba3ebb5778b26f5071e255a51d5d/raylib-populate-patch.rule"
+		},
+		{
+			"file" : "C:/Users/fiten/source/repos/GameProject/build/_deps/raylib-subbuild/CMakeFiles/747aba3ebb5778b26f5071e255a51d5d/raylib-populate-test.rule"
+		},
+		{
+			"file" : "C:/Users/fiten/source/repos/GameProject/build/_deps/raylib-subbuild/CMakeFiles/747aba3ebb5778b26f5071e255a51d5d/raylib-populate-update.rule"
+		}
+	],
+	"target" : 
+	{
+		"labels" : 
+		[
+			"raylib-populate"
+		],
+		"name" : "raylib-populate"
+	}
+}

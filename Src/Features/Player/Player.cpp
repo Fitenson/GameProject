@@ -2,9 +2,15 @@
 #include <cmath>
 #include <utility>
 #include "Player.h"
+#include "../Game/Visitor/GameVisitor.h"
 
 Player::Player(Character character, const Vector2& position)
-	: Entity(position), character(std::move(character)), aimTarget(position) {
+    : Entity(position),
+    character(std::move(character)),
+    currentRoom(nullptr),
+    aimTarget(position)
+{
+    allies.reserve(4);
 }
 
 Character& Player::getCharacter() { return character; }
@@ -12,8 +18,28 @@ const Character& Player::getCharacter() const { return character; }
 
 void Player::setAimTarget(const Vector2& worldTarget) { aimTarget = worldTarget; }
 Vector2 Player::getAimDirection() const { return aimDirection; }
+void Player::setAimDirection(Vector2 aimDirection) { this->aimDirection = aimDirection; }
 
-int& Player::getCoins() { return coins; }
+int Player::getCoins() { return coins; }
+void Player::setCoins(int coins) { this->coins = coins; }
+
+std::vector<UniquePtr<Ally>>& Player::getAllies() { return allies; }
+
+int Player::getLastKills() const { return lastKills; }
+void Player::setLastKills(int kills) { this->lastKills = kills; }
+
+float Player::getWalkClock() { return walkClock; }
+void Player::setWalkClock(float walkClock) { this->walkClock = walkClock; }
+
+float Player::getStride() { return stride; }
+void Player::setStride(float stride) { this->stride = stride; }
+
+float Player::getInvulnerableTimer() { return invulnerableTimer; }
+void Player::setInvulnerableTimer(float invulnerableTimer) { this->invulnerableTimer = invulnerableTimer; }
+
+Room* Player::getCurrentRoom() { return currentRoom; }
+const Room* Player::getCurrentRoom() const { return currentRoom; }
+void Player::setCurrentRoom(Room* currentRoom) { this->currentRoom = currentRoom; }
 
 Vector2 Player::getHitPosition() const { return position; }
 float Player::getHitRadius() const { return HitRadius; }
@@ -26,23 +52,44 @@ void Player::takeDamage(float amount)
 	invulnerableTimer = InvulnerableTime;
 }
 
+void Player::accept(GameVisitor& visitor) {
+    character.accept(visitor);
+
+    if (IsKeyPressed(KEY_Q))
+    {
+        Avatar* avatar = character.getAvatar().get();
+        if (avatar != nullptr) {
+            avatar->activateAbility();
+            avatar->accept(visitor);
+        }
+    }
+    
+
+    for (UniquePtr<Ally>& ally : allies) {
+        ally->accept(visitor);
+    }
+
+    visitor.visit(*this);
+}
 
 void Player::render(Engine::Graphics::Renderer& renderer) const
 {
-    const Avatar& avatar = character.getAvatar();
+    const Avatar& avatar = *character.getAvatar().get();
     const AvatarPose pose{ position, aimDirection, stride, character.getHandPose(position, aimDirection) };
 
-    avatar.renderBody(renderer, pose);                              // legs, torso
-    character.renderWeaponEffects(renderer);                        // bullets, slashes
-    character.renderHeldWeapon(renderer, position, aimDirection);   // the weapon
-    avatar.renderUpper(renderer, pose);                             // arms on top of the weapon, then the helmet
+    avatar.renderBody(renderer, pose);  // legs, torso
+    character.renderWeaponEffects(renderer); // bullets, slashes
+    character.renderHeldWeapon(renderer, position, aimDirection); // the weapon
+    avatar.renderUpper(renderer, pose);  // arms on top of the weapon, then the helmet
 
     // Blink red while invulnerable.
     const bool blink = invulnerableTimer > 0.0f && (static_cast<int>(invulnerableTimer * 20.0f) % 2 == 0);
     if (blink) renderer.drawCircle(position, HitRadius + 2.0f, Color{ 255, 40, 40, 110 });
 
     const Shield* shield = character.getShield();
-    if (shield) shield->render(renderer, position, ShieldRadius);
+    if (shield != nullptr) {
+        shield->render(renderer, position, ShieldRadius);
+    }
 
     // Health bar.
     constexpr float barWidth = 36.0f;
@@ -97,30 +144,7 @@ void Player::render(Engine::Graphics::Renderer& renderer) const
 
 void Player::update(float deltaTime)
 {
-	invulnerableTimer = std::max(0.0f, invulnerableTimer - deltaTime);
 	character.update(deltaTime);   // shield timers and repair
-
-	const float speedScale = 4.0f;
-	const float speed = character.getMovementSpeed() * speedScale * character.getMovementMultiplier();
-
-	Vector2 move{ 0.0f, 0.0f };
-	if (IsKeyDown(KEY_W) || IsKeyDown(KEY_UP))    move.y -= 1.0f;
-	if (IsKeyDown(KEY_S) || IsKeyDown(KEY_DOWN))  move.y += 1.0f;
-	if (IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT))  move.x -= 1.0f;
-	if (IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT)) move.x += 1.0f;
-
-	const float length = std::sqrt(move.x * move.x + move.y * move.y);
-	if (length > 0.0f) {
-		move.x /= length;
-		move.y /= length;
-	}
-
-    if (length > 0.0f) walkClock += deltaTime * 11.0f;
-    const float targetStride = length > 0.0f ? std::sin(walkClock) : 0.0f;
-    stride += (targetStride - stride) * std::min(1.0f, deltaTime * 14.0f);
-
-	position.x += move.x * speed * deltaTime;
-	position.y += move.y * speed * deltaTime;
 
 	// Aim at the mouse
 	const float aimX = aimTarget.x - position.x;
@@ -130,24 +154,4 @@ void Player::update(float deltaTime)
 	if (aimLength > 1.0f) {
 		aimDirection = Vector2{ aimX / aimLength, aimY / aimLength };
 	}
-}
-
-void Player::updateWeapons(float deltaTime, const std::vector<Enemy*>& targets)
-{
-	// Input: number keys 1-9 or the mouse wheel switch weapons.
-	for (int i = 0; i < 9; ++i) {
-		if (IsKeyPressed(KEY_ONE + i)) character.selectWeapon(i);
-	}
-	const float wheel = GetMouseWheelMove();
-	if (wheel > 0.0f) character.selectNextWeapon();
-	if (wheel < 0.0f) character.selectPreviousWeapon();
-
-	// R asks the weapon in hand to reload.
-	const AttackContext context{ position, aimDirection, character.getDamage(), targets, IsKeyPressed(KEY_R) };
-	character.updateWeapons(
-		deltaTime,
-		context,
-		IsMouseButtonPressed(MOUSE_BUTTON_LEFT),
-		IsMouseButtonDown(MOUSE_BUTTON_LEFT)
-	);
 }

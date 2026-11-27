@@ -1,31 +1,38 @@
 #pragma once
-
-#include <vector>
-#include <variant>
+#include <raylib.h>
 #include "Engine/Core.h"
-#include "Engine/Graphics.h"
-#include "../Character/Weapon/Gun/Attachment/GunPart.h"
-#include "../Character/Weapon/Sword/Attachment/SwordPart.h"
 #include "../Character/Item.h"
 
 class Map;
+class GameVisitor;
 
 class ItemSpawner {
 public:
-	ItemSpawner() = default;
-	~ItemSpawner() = default;
+    ItemSpawner() = default;
 
-	Item getItem();
-	void setItem(Item item);
+    // Builds a random item at the given position. The caller adds it to a room.
+    Item create(const Vector2& position) const;
 
-	Vector2 pickSpawnPoint(const Vector2& center, float viewRadius, const Map& map) const;
-	void spawn(const Vector2& center, float viewRadius, const Map& map);
-	std::vector<Item> collect(const Vector2& playerPosition, float reach);
-	void clear();
-	void render(Engine::Graphics::Renderer& renderer, const Vector2& viewCenter, float viewRadius) const;
-	int count() const;
+    // A free point inside the vision circle.
+    Vector2 pickSpawnPoint(
+        const Vector2& center,
+        float viewRadius,
+        const Map& map
+    ) const;
 
+    float getSpawnTimer() const;
+    void setSpawnTimer(float seconds);
+
+    float getSpawnInterval() const;
+    void setSpawnInterval(float seconds);
+
+    int getMaxItems() const;
+    void setMaxItems(int count);
+
+    void accept(GameVisitor& visitor);
 
 private:
-	std::vector<Item> items;
+    float spawnTimer = 0.0f;
+    float spawnInterval = 8.0f;
+    int maxItems = 8;
 };

@@ -18,4 +18,6 @@ public:
 	float getShieldBonusRatio() const override { return 0.5f; }
 
 	float getShieldRatio() const override;
+
+	void accept(GameVisitor& visitor) override;
 };

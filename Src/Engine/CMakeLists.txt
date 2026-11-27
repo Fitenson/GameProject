@@ -12,6 +12,10 @@ add_library(Engine STATIC
     DataStructure/List.h
     DataStructure/ListNode.h
     DataStructure/Queue.h
+    DataStructure/Stack.h
+    DataStructure/NTree.h
+    DataStructure/TreeNode.h
+    DataStructure/TreeVisitor.h
     DataStructure.h
 
     # Camera

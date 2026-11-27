@@ -1,6 +1,6 @@
 #include "Blade.h"
 
-Blade::Blade(float length, float sharpness) : bladeLength(length), sharpness(sharpness) {}
+Blade::Blade(const std::string& name, float length, float sharpness): SwordPart(name), bladeLength(length), sharpness(sharpness) {}
 
 float Blade::length() const { return bladeLength; }
 

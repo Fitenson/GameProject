@@ -1,15 +1,16 @@
 #include "Engine/Graphics.h"
 #include "Tanker.h"
+#include "../../Game/Visitor/GameVisitor.h"
 
 Tanker::Tanker() {
 	this->role = "Tanker";
 	this->stats = {
-		.hp = 200,
-		.maxHp = 200,
-		.damage = 40,
-		.armor = 30,
-		.movementSpeed = 40,
-		.attackSpeed = 15
+		.hp = 250,
+		.maxHp = 250,
+		.damage = 30,
+		.armor = 40,
+		.movementSpeed = 180,
+		.attackSpeed = 0.75
 	};
 }
 
@@ -31,3 +32,7 @@ AvatarLook Tanker::getLook() const
 std::string Tanker::getAbilityName() const { return "Fortify"; }
 
 float Tanker::getShieldRatio() const { return 0.5f; }
+
+void Tanker::accept(GameVisitor& visitor) {
+	visitor.visit(*this);
+}

@@ -1,40 +1,44 @@
+// EnemySpawner.h
 #pragma once
-
-#include <vector>
 #include <raylib.h>
-#include "Engine/Graphics.h"
-#include "../World/Map/StageConfig.h"
-#include "../Character/Combat/Target.h"
-#include "../Monster/Zombie.h"
+#include "Engine/Core.h"
+#include "../World/Room/RoomConfig.h"
 
 class Map;
+class Room;
+class Zombie;
+class GameVisitor;
 
 class EnemySpawner {
 public:
 	EnemySpawner() = default;
 
-	void configure(const EnemyScale& scale);   // level applied to every new zombie
+	// Builds a zombie scaled by the given enemy scale. The caller adds it to a room.
+	UniquePtr<Zombie> create(const Vector2& position, const EnemyScale& scale) const;
 
-	// spawnCount: how many zombies the stage asks for this frame.
-	void update(float deltaTime, std::vector<Target>& targets, const Vector2& center, float viewRadius,
-		int spawnCount, const Map& map);
-	void render(Engine::Graphics::Renderer& renderer, const Vector2& viewCenter, float viewRadius) const;
-	void collectTargets(std::vector<Enemy*>& out, const Vector2& viewCenter, float viewRadius);
+	// A point on the ring just outside the vision circle.
+	Vector2 pickSpawnPoint(const Vector2& center, float viewRadius, const Map& map) const;
 
-	int getAlive() const;        // not counting dying zombies
-	int consumeKills();          // kills since the last call
-	void clear();
+	// Moves living enemies that fell far behind back onto the ring.
+	void recycle(Room& room, const Vector2& center, float viewRadius);
 
-	std::vector<Zombie>& getZombies();
-	const std::vector<Zombie>& getZombies() const;
+	float getSpawnTimer() const;
+	void setSpawnTimer(float seconds);
+
+	float getSpawnInterval() const;
+	void setSpawnInterval(float seconds);
+
+	int getMaxAlive() const;
+	void setMaxAlive(int count);
+
+	void accept(GameVisitor& visitor);
 
 private:
-	std::vector<Zombie> zombies;
-	EnemyScale scale;
-	int kills = 0;
+	float spawnDistance(float viewRadius) const;
+
 	int spawnChunksBeyondView = 2;
 
-	float spawnDistance(float viewRadius) const;
-	Vector2 pickSpawnPoint(const Vector2& center, float viewRadius, const Map& map) const;
-	void spawn(const Vector2& position);
+	float spawnTimer = 0.0f;
+	float spawnInterval = 2.0f;   // seconds between spawns
+	int maxAlive = 10;            // per room
 };

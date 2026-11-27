@@ -1,112 +1,167 @@
 #include "World.h"
-#include "./Puzzle/PuzzleRenderer.h"
+#include "../Game/Visitor/GameVisitor.h"
+#include "./Room/Entrance.h"
+#include "./Room/Highway.h"
+#include "./Room/Forest.h"
+#include "./Room/Hospital.h"
+#include "./Room/HospitalLobby.h"
+#include "./Room/Office.h"
+#include "./Room/MedicalBay.h"
+#include "./Room/ParkingLot.h"
 
-World::World(const StageConfig& config) : map(config), stage(config)
-{
-    enemySpawner.configure(config.enemy);
+World::World() : rooms(nullptr), currentRoom(nullptr) {
+    //  Get cell size to calculate room transition position
+    const float cell = static_cast<float>(Cell::Size);
+
+    //  Create Entrance room and set it as root
+    rooms = World::RoomTree::create(makeUnique<Entrance>());
+    Room* entrance = rooms->getValue().get();
+
+    //  Create Highway room and attach it to the tree
+    UniquePtr<World::RoomTree> highwayNode = World::RoomTree::create(makeUnique<Highway>());
+    World::RoomTree* highwayTree = highwayNode.get();
+    Highway* highway = static_cast<Highway*>(highwayTree->getValue().get());
+    rooms->attachNTree(std::move(highwayNode));
+
+    //  Create Forest room and attach it to the tree
+    UniquePtr<World::RoomTree> forestNode = World::RoomTree::create(makeUnique<Forest>());
+    Forest* forest = static_cast<Forest*>(forestNode->getValue().get());
+    highwayTree->attachNTree(std::move(forestNode));
+
+    //  Create Hospital room and attach it to the tree
+    UniquePtr<World::RoomTree> hospitalNode = World::RoomTree::create(makeUnique<Hospital>());
+    World::RoomTree* hospitalTree = hospitalNode.get();
+    Hospital* hospital = static_cast<Hospital*>(hospitalTree->getValue().get());
+    highwayTree->attachNTree(std::move(hospitalNode));
+
+    // Create HospitalLobby room and attach it to the tree
+    UniquePtr<World::RoomTree> lobbyNode = World::RoomTree::create(makeUnique<HospitalLobby>());
+    World::RoomTree* lobbyTree = lobbyNode.get();
+    HospitalLobby* lobby = static_cast<HospitalLobby*>(lobbyTree->getValue().get());
+    hospitalTree->attachNTree(std::move(lobbyNode));
+
+    //  Create Office room and attach it to the tree
+    UniquePtr<World::RoomTree> officeNode = World::RoomTree::create(makeUnique<Office>());
+    Office* office = static_cast<Office*>(officeNode->getValue().get());
+    lobbyTree->attachNTree(std::move(officeNode));
+
+    //  Create Medical Bay room and attach it to the tree
+    UniquePtr<World::RoomTree> medicalBayNode = World::RoomTree::create(makeUnique<MedicalBay>());
+    MedicalBay* medicalBay = static_cast<MedicalBay*>(medicalBayNode->getValue().get());
+    lobbyTree->attachNTree(std::move(medicalBayNode));
+
+    entrance->addExit({ entrance->getExitPoint(), highway, highway->getEntranceArrival() });
+    highway->addExit({
+        highway->getEntryPoint(),
+        entrance,
+        Vector2{ entrance->getExitPoint().x - 6.0f * cell, entrance->getExitPoint().y }
+     });
+
+    highway->addExit({ highway->getForestExit(), forest, forest->getMap().getSpawn() });
+    forest->addExit({ forest->getEntryPoint(), highway, highway->getForestArrival() });
+
+    highway->addExit({ highway->getHospitalExit(), hospital, hospital->getMap().getSpawn() });
+    hospital->addExit({ hospital->getEntryPoint(), highway, highway->getHospitalArrival() });
+
+    hospital->addExit({ hospital->getExitPoint(), lobby, lobby->getMap().getSpawn() });
+    lobby->addExit({
+        lobby->getEntryPoint(),
+        hospital,
+        Vector2{ hospital->getExitPoint().x, hospital->getExitPoint().y + 9.0f * cell }
+    });
+
+    lobby->addExit({ lobby->getOfficeExit(), office, office->getMap().getSpawn() });
+    office->addExit({ office->getEntryPoint(), lobby, lobby->getOfficeEntry() });
+
+    lobby->addExit({ lobby->getMedicalBayExit(), medicalBay, medicalBay->getMap().getSpawn() });
+    medicalBay->addExit({ medicalBay->getEntryPoint(), lobby, lobby->getMedicalEntry() });
+
+    UniquePtr<World::RoomTree> parkingNode = World::RoomTree::create(makeUnique<ParkingLot>());
+    ParkingLot* parking = static_cast<ParkingLot*>(parkingNode->getValue().get());
+    lobbyTree->attachNTree(std::move(parkingNode));
+
+    lobby->addExit({ lobby->getParkingLotExit(), parking, parking->getMap().getSpawn() });
+    parking->addExit({ parking->getEntryPoint(), lobby, lobby->getParkingLotEntry() });
+
+    currentRoom = entrance;
 }
-
-Map& World::getMap() { return map; }
-const Map& World::getMap() const { return map; }
-Stage& World::getStage() { return stage; }
-const Stage& World::getStage() const { return stage; }
-EnemySpawner& World::getEnemySpawner() { return enemySpawner; }
-ItemSpawner& World::getItemSpawner() { return itemSpawner; }
 
 Vector2 World::getFocus() const { return camera.getPosition(); }
 void World::setFocus(const Vector2& focus) { camera.setPosition(focus); }
 
+UniquePtr<World::RoomTree>& World::getRooms() { return rooms; }
+
+Room* World::getCurrentRoom() { return currentRoom; }
+void World::setCurrentRoom(Room* room) { this->currentRoom = room; }
+
+EnemySpawner& World::getEnemySpawner() { return enemySpawner; }
+ItemSpawner& World::getItemSpawner() { return itemSpawner; }
+
 Engine::Graphics::CameraController& World::getCamera() { return camera; }
 const Engine::Graphics::CameraController& World::getCamera() const { return camera; }
 
-void World::update(float deltaTime, const Vector2& playerPosition, std::vector<Target>& targets)
+void World::update(
+    float deltaTime,
+    const Vector2& playerPosition
+)
 {
     camera.refreshViewport();
-    followDeadzone(camera, playerPosition);
-
-    exploreCenter = playerPosition;
-    map.loadChunks(playerPosition, exploreRadius);
-
-    map.update(deltaTime);
-
-    // The stage decides how many enemies appear, the spawner places them, kills flow back.
-    const int spawnCount = stage.update(deltaTime, enemySpawner.getAlive(), map.allGatesOpen());
-    enemySpawner.update(deltaTime, targets, playerPosition, exploreRadius, spawnCount, map);
-
-    const int newWaves = stage.consumeWaveStarts();
-    for (int i = 0; i < newWaves; ++i) itemSpawner.spawn(playerPosition, exploreRadius, map);
-
-    stage.registerKills(enemySpawner.consumeKills());
-    map.notifyKills(stage.getKills());
+    followDeadzone(playerPosition);
+    currentRoom->update(deltaTime, playerPosition, exploreRadius);
 }
 
-std::vector<Item> World::collectItems(const Vector2& playerPosition)
+void World::render(Engine::Graphics::Renderer& renderer)
 {
-    return itemSpawner.collect(playerPosition, 20.0f);
+    currentRoom->render(renderer, getFocus(), exploreRadius);
+    renderEntities(renderer);
 }
 
-void World::drawChunks(Engine::Graphics::Renderer& renderer) const
+void World::renderEntities(Engine::Graphics::Renderer& renderer)
 {
-    const auto visible = [&](const Chunk& chunk) {
-        Rectangle r = chunk.getBounds();
-        r.x -= 16.0f; r.y -= 16.0f; r.width += 32.0f; r.height += 32.0f;
-        return renderer.isVisible(r);
-        };
+    const Vector2 center = getFocus();
 
-    for (const Chunk& chunk : map.getExploredChunks()) {
-        if (visible(chunk)) chunk.renderGround(renderer, exploreCenter, exploreRadius);
-    }
-    for (const Chunk& chunk : map.getExploredChunks()) {
-        if (visible(chunk)) chunk.renderObjects(renderer, exploreCenter, exploreRadius);
-    }
+    // Draw the room's items and enemies.
+    currentRoom->renderItems(renderer, center, exploreRadius);
+    currentRoom->renderEnemies(renderer, center, exploreRadius);
+    currentRoom->renderFeatures(renderer, center, exploreRadius);
 }
 
-void World::drawEntities(Engine::Graphics::Renderer& renderer) const
+void World::collectTargets(std::vector<Zombie*>& targets)
 {
-    PuzzleRenderer::draw(renderer, map.getItems(), map.getGates(),
-        static_cast<float>(Cell::Size), exploreCenter, exploreRadius);
-
-    if (!map.isPrisonerFreed()) {
-        const Vector2 p = map.getPrisonerPosition();
-        const float dx = p.x - exploreCenter.x;
-        const float dy = p.y - exploreCenter.y;
-
-        if (dx * dx + dy * dy <= exploreRadius * exploreRadius) {
-            renderer.drawCircle(p, 6.0f, Color{ 40, 170, 170, 255 });
-            renderer.drawCircleOutline(p, 6.0f, WHITE);
-
-            const Rectangle cage = map.getCageBounds();
-            const Color iron{ 50, 50, 58, 255 };
-            for (int i = 0; i <= 4; ++i) {
-                const float x = cage.x + cage.width * i / 4.0f;
-                renderer.drawLine(Vector2{ x, cage.y }, Vector2{ x, cage.y + cage.height }, 1.5f, iron);
-            }
-            renderer.drawRectangleOutline(cage, 2.0f, iron);
-        }
-    }
-
-    itemSpawner.render(renderer, exploreCenter, exploreRadius);
-    enemySpawner.render(renderer, exploreCenter, exploreRadius);
+    currentRoom->collectTargets(targets, getFocus(), exploreRadius);
 }
 
-void World::collectTargets(std::vector<Enemy*>& out)
+void World::accept(GameVisitor& visitor)
 {
-    enemySpawner.collectTargets(out, exploreCenter, exploreRadius);
+    enemySpawner.accept(visitor);
+    itemSpawner.accept(visitor);
+    currentRoom->accept(visitor);
 }
 
-void World::followDeadzone(Engine::Graphics::CameraController& camera, const Vector2& target)
+void World::followDeadzone(const Vector2& target)
 {
+    camera.setZoom(1.15f);
+
     const float zoom = camera.getCamera().zoom;
-    const float halfWidth = GetScreenWidth() * 0.5f * deadzone / zoom;
-    const float halfHeight = GetScreenHeight() * 0.5f * deadzone / zoom;
+    const float halfWidth = GetScreenWidth() * 0.5f * World::Deadzone / zoom;
+    const float halfHeight = GetScreenHeight() * 0.5f * World::Deadzone / zoom;
 
     Vector2 center = camera.getPosition();
 
-    if (target.x < center.x - halfWidth)       center.x = target.x + halfWidth;
-    else if (target.x > center.x + halfWidth)  center.x = target.x - halfWidth;
+    //  Adjust the horizontal camera position if the character move outside the horizontal deadzone
+    if (target.x < center.x - halfWidth) {
+        center.x = target.x + halfWidth;
+    } else if (target.x > center.x + halfWidth) {
+        center.x = target.x - halfWidth;
+    }
 
-    if (target.y < center.y - halfHeight)      center.y = target.y + halfHeight;
-    else if (target.y > center.y + halfHeight) center.y = target.y - halfHeight;
+    //  Adjust the vertical camera position if the character move outside the vertical deadzone
+    if (target.y < center.y - halfHeight) {
+        center.y = target.y + halfHeight;
+    } else if (target.y > center.y + halfHeight) {
+        center.y = target.y - halfHeight;
+    } 
 
+    //  Apply new position
     camera.setPosition(center);
 }

@@ -54,15 +54,38 @@ add_executable(GameProject
     # Game
     Src/Features/Game/Game.cpp
     Src/Features/Game/Game.h
-    Src/Features/Game/GameState.cpp
+    Src/Features/Game/Visitor/GameVisitor.cpp
+    Src/Features/Game/Visitor/GameVisitor.h
     Src/Features/Game/GameState.h
+    Src/Features/Game/State/LoadingState.cpp
+    Src/Features/Game/State/LoadingState.h
+    Src/Features/Game/State/PausedState.cpp
+    Src/Features/Game/State/PausedState.h
+    Src/Features/Game/State/PlayingState.cpp
+    Src/Features/Game/State/PlayingState.h
     Src/Features/Game/GameContext.h
     Src/Features/Game/Entity.cpp
     Src/Features/Game/Entity.h
 
+    # Visitors
+    Src/Features/Visitor/AssemblyWeaponVisitor.cpp
+    Src/Features/Visitor/AssemblyWeaponVisitor.h
+    Src/Features/Visitor/MoveVisitor.cpp
+    Src/Features/Visitor/MoveVisitor.h
+    Src/Features/Visitor/RoomVisitor.cpp
+    Src/Features/Visitor/RoomVisitor.h
+    Src/Features/Visitor/AttackVisitor.cpp
+    Src/Features/Visitor/AttackVisitor.h
+    Src/Features/Visitor/SpawnVisitor.cpp
+    Src/Features/Visitor/SpawnVisitor.h
+    Src/Features/Visitor/InteractVisitor.cpp
+    Src/Features/Visitor/InteractVisitor.h
+
     # World
     Src/Features/World/World.cpp
     Src/Features/World/World.h
+    Src/Features/World/WorldScreen.cpp
+    Src/Features/World/WorldScreen.h
     Src/Features/World/Map/Map.cpp
     Src/Features/World/Map/Map.h
     Src/Features/World/Map/Chunk.cpp
@@ -70,13 +93,34 @@ add_executable(GameProject
     Src/Features/World/Map/Cell.cpp
     Src/Features/World/Map/Cell.h
 
+    Src/Features/World/Room/Room.cpp
+    Src/Features/World/Room/Room.h
+    Src/Features/World/Room/RoomConfig.cpp
+    Src/Features/World/Room/RoomConfig.h
+    Src/Features/World/Room/Entrance.cpp
+    Src/Features/World/Room/Entrance.h
+    Src/Features/World/Room/Highway.cpp
+    Src/Features/World/Room/Highway.h
+    Src/Features/World/Room/Forest.cpp
+    Src/Features/World/Room/Forest.h
+    Src/Features/World/Room/Hospital.cpp
+    Src/Features/World/Room/Hospital.h
+    Src/Features/World/Room/HospitalLobby.cpp
+    Src/Features/World/Room/HospitalLobby.h
+    Src/Features/World/Room/Office.cpp
+    Src/Features/World/Room/Office.h
+    Src/Features/World/Room/MedicalBay.cpp
+    Src/Features/World/Room/MedicalBay.h
+    Src/Features/World/Room/ParkingLot.cpp
+    Src/Features/World/Room/ParkingLot.h
+
     # Menu
-    Src/Features/Menu/MainMenu.cpp
-    Src/Features/Menu/MainMenu.h
-    Src/Features/Menu/AvatarMenu.cpp
-    Src/Features/Menu/AvatarMenu.h
-    Src/Features/Menu/ArmoryMenu.cpp
-    Src/Features/Menu/ArmoryMenu.h
+    Src/Features/Menu/MainMenuScreen.cpp
+    Src/Features/Menu/MainMenuScreen.h
+    Src/Features/Menu/AvatarMenuScreen.cpp
+    Src/Features/Menu/AvatarMenuScreen.h
+    Src/Features/Menu/ArmoryMenuScreen.cpp
+    Src/Features/Menu/ArmoryMenuScreen.h
 
     # Character
     Src/Features/Character/Character.cpp
@@ -104,6 +148,12 @@ add_executable(GameProject
     Src/Features/Character/Weapon/Gun/Attachment/HeavyBarrel.h
     Src/Features/Character/Weapon/Gun/Attachment/HeavyReceiver.cpp
     Src/Features/Character/Weapon/Gun/Attachment/HeavyReceiver.h
+    Src/Features/Character/Weapon/Gun/Attachment/HeavyBipod.cpp
+    Src/Features/Character/Weapon/Gun/Attachment/HeavyBipod.h
+    Src/Features/Character/Weapon/Gun/Attachment/HeavySpeedLoader.cpp
+    Src/Features/Character/Weapon/Gun/Attachment/HeavySpeedLoader.h
+    Src/Features/Character/Weapon/Gun/Attachment/HeavyMuzzleBrake.cpp
+    Src/Features/Character/Weapon/Gun/Attachment/HeavyMuzzleBrake.h
     Src/Features/Character/Weapon/Gun/Attachment/Magazine.cpp
     Src/Features/Character/Weapon/Gun/Attachment/Magazine.h
     Src/Features/Character/Weapon/Gun/Attachment/Compensator.cpp
@@ -142,8 +192,6 @@ add_executable(GameProject
     Src/Features/Character/Weapon/Gun/HeavyGun.h
     Src/Features/Character/Weapon/Shield/Shield.cpp
     Src/Features/Character/Weapon/Shield/Shield.h
-
-    Src/Features/Character/Combat/AttackContext.h
     Src/Features/Character/Combat/HandPose.h
 
     # Avatar
@@ -175,6 +223,8 @@ add_executable(GameProject
     # Monsters
     Src/Features/Monster/Zombie.cpp
     Src/Features/Monster/Zombie.h
+    Src/Features/Monster/ZombieKing.cpp
+    Src/Features/Monster/ZombieKing.h
 
     # Spawner
     Src/Features/Spawner/EnemySpawner.cpp
@@ -182,25 +232,20 @@ add_executable(GameProject
     Src/Features/Spawner/ItemSpawner.cpp
     Src/Features/Spawner/ItemSpawner.h
 
-    # Stage
-    Src/Features/World/Map/StageConfig.cpp
-    Src/Features/World/Map/StageConfig.h
-    Src/Features/World/Map/Stage.cpp
-    Src/Features/World/Map/Stage.h
+    # Props
+    Src/Features/World/Puzzle/Key.cpp
+    Src/Features/World/Puzzle/Key.h
+    Src/Features/World/Puzzle/Cage.cpp
+    Src/Features/World/Puzzle/Cage.h
+    Src/Features/World/Puzzle/MazeBuilder.h
 
-    # Puzzle
-    Src/Features/World/Puzzle/Puzzle.h
-    Src/Features/World/Puzzle/PuzzleRenderer.cpp
-    Src/Features/World/Puzzle/PuzzleRenderer.h
-
-    # Map (new files next to Map.cpp)
     Src/Features/World/Map/MapGenerator.cpp
     Src/Features/World/Map/MapGenerator.h
-
-    # Menu
-    Src/Features/Menu/StageScreen.cpp
-    Src/Features/Menu/StageScreen.h
-)
+    Src/Features/Game/State/GameOverState.h
+    Src/Features/Game/State/GameOverState.cpp
+    Src/Features/Game/State/StageCompleteState.h
+    Src/Features/Game/State/StageCompleteState.cpp
+ )
 
 target_compile_features(GameProject PRIVATE cxx_std_20)
 

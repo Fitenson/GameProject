@@ -15,6 +15,7 @@ namespace Engine::UI {
 
 		// Returns the index of the new button.
 		int addButton(const std::string& label);
+		int addButton(const std::string& label, bool enabled);
 
 		// Returns the index of the button clicked this frame, or -1.
 		// Input is ignored for a short moment after the dialog opens.

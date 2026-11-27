@@ -1,7 +1,8 @@
 #include "Magazine.h"
 
-Magazine::Magazine(float magazineLength, int capacity, float reloadSpeedMultiplier)
-	: magazineLength(magazineLength),
+Magazine::Magazine(const std::string& name, float magazineLength, int capacity, float reloadSpeedMultiplier)
+	: GunPart(name),
+	magazineLength(magazineLength),
 	capacity(std::max(1, capacity)),
 	reloadSpeedMultiplier(std::max(0.1f, reloadSpeedMultiplier)) {
 	rounds.setMax(this->capacity);

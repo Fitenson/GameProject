@@ -21,6 +21,8 @@ namespace Engine::UI {
         void setEnabled(bool enabled);
 
         void setBounds(const Rectangle& bounds);
+        void setLabel(const std::string& label);
+        void modifier(const Modifier& style);
 
         bool wasClicked() const;
         void update();

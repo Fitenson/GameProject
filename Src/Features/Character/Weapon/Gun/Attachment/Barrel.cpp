@@ -1,6 +1,6 @@
 #include "Barrel.h"
 
-Barrel::Barrel(float length) : barrelLength(length) {}
+Barrel::Barrel(const std::string& name, float length): GunPart(name), barrelLength(length) {}
 
 float Barrel::length() const { return barrelLength; }
 

@@ -1,4 +1,3 @@
-// Dialog.cpp
 #include <utility>
 #include "Dialog.h"
 
@@ -33,6 +32,12 @@ namespace Engine::UI {
 	{
 		buttons.push_back(makeUnique<Button>(Rectangle{}, label, nullptr, buttonStyle()));
 		return buttons.size() - 1;
+	}
+
+	int Dialog::addButton(const std::string& label, bool enabled) {
+		buttons.push_back(makeUnique<Button>(Rectangle{}, label, nullptr, buttonStyle()));
+		buttons.back()->setEnabled(enabled);
+		return static_cast<int>(buttons.size() - 1);
 	}
 
 	void Dialog::layout()

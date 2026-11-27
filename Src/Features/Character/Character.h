@@ -1,82 +1,123 @@
 #pragma once
-
+#include <array>
 #include <cstddef>
 #include <string>
 #include <vector>
 #include "Engine/Core.h"
 #include "Engine/Graphics.h"
+#include "Engine/DataStructure/List.h"
 #include "Avatar/Avatar.h"
+#include "../World/Puzzle/Key.h"
 #include "../Character/Weapon/Weapon.h"
 #include "../Character/Weapon/Shield/Shield.h"
 
+class GameVisitor;
+
 class Character {
 public:
-	Character() = default;
-	Character(const std::string& name, int level, UniquePtr<Avatar> avatar);
+    Character() = default;
+    Character(const std::string& name, int level, UniquePtr<Avatar> avatar);
 
-	std::string& getName();
-	void setName(const std::string& name);
+    std::string& getName();
+    void setName(const std::string& name);
 
-	int& getLevel();
-	const int& getLevel() const;
-	void setLevel(int& level);
+    int getLevel() const;
+    void setLevel(int level);
 
-	float& getDamage();
-	const float& getDamage() const;
-	void setDamage(float& damage);
+    float getDamage() const;
+    void setDamage(float damage);
 
-	float& getArmor();
-	const float& getArmor() const;
-	void setArmor(float& armor);
+    float getArmor() const;
+    void setArmor(float armor);
 
-	float& getMovementSpeed();
-	const float& getMovementSpeed() const;
-	void setMovementSpeed(float& speed);
+    float getMovementSpeed() const;
+    void setMovementSpeed(float speed);
 
-	float& getAttackSpeed();
-	const float& getAttackSpeed() const;
-	void setAttackSpeed(float& speed);
+    float getAttackSpeed() const;
+    void setAttackSpeed(float speed);
 
-	Avatar& getAvatar();
-	const Avatar& getAvatar() const;
+    const AvatarVariant& getAvatarVariant();
+    void setAvatarVariant(AvatarVariant avatarVariant);
 
-	float getHp() const;
-	float getMaxHp() const;
+    UniquePtr<Avatar>& getAvatar();
+    const UniquePtr<Avatar>& getAvatar() const;
+    void setAvatar(UniquePtr<Avatar> avatar);
 
-	bool isDead() const;
-	void takeDamage(float rawDamage);
-	void heal(float amount);   // restores HP, capped at the maximum
+    float getHp() const;
+    void setHp(float hp);
 
-	void equip(UniquePtr<Weapon> weapon);
-	void equip(UniquePtr<Shield> shield);
-	const Shield* getShield() const;   // nullptr when there is none
+    float getMaxHp() const;
 
-	// Weapon access (used by the armory)
-	size_t getWeaponCount() const;
-	Weapon* getWeapon(size_t index);   // nullptr when out of range
+    // Inventory access.
+    using Inventory = Engine::DataStructure::List<
+        Attachment,
+        Engine::DataStructure::ListType::Singly
+    >;
 
-	void selectWeapon(int index);
-	void selectNextWeapon();
-	void selectPreviousWeapon();
-	const std::string& getCurrentWeaponName() const;
-	AmmoInfo getCurrentAmmoInfo() const;   // ammo state of the weapon in hand
+    Inventory& getInventory();
+    const Inventory& getInventory() const;
 
-	float getMovementMultiplier() const;
-	bool activateAbility();
+    bool getIsUnlimitedAmmo();
+    void setIsUnlimitedAmmo(bool isUnlimitedAmmo);
 
-	void update(float deltaTime);   // ticks the shield
-	void updateWeapons(float deltaTime, const AttackContext& context, bool triggerPressed, bool triggerHeld);
+    void accept(GameVisitor& visitor);
 
-	HandPose getHandPose(const Vector2& position, const Vector2& direction) const;
+    bool isDead() const;
+    void takeDamage(float rawDamage);
+    void heal(float amount);
 
-	void renderWeaponEffects(Engine::Graphics::Renderer& renderer) const;
-	void renderHeldWeapon(Engine::Graphics::Renderer& renderer, const Vector2& origin, const Vector2& direction) const;
+    bool getIsWeaponReady() const;
+    void setIsWeaponReady(bool isWeaponReady);
+
+    void equip(UniquePtr<Weapon> weapon);
+    void equip(UniquePtr<Shield> shield);
+
+    Shield* getShield();
+    const Shield* getShield() const;
+
+    std::vector<Key>& getKeys();
+
+    // Weapon access (used by the armory).
+    size_t getWeaponCount() const;
+    Weapon* getWeapon(size_t index);
+
+    void selectWeapon(int index);
+    void selectNextWeapon();
+    void selectPreviousWeapon();
+
+    const std::string& getCurrentWeaponName() const;
+    AmmoInfo getCurrentAmmoInfo() const;
+
+    float getMovementMultiplier() const;
+    bool activateAbility();
+
+    void update(float deltaTime);
+
+    HandPose getHandPose(
+        const Vector2& position,
+        const Vector2& direction
+    ) const;
+
+    void renderWeaponEffects(
+        Engine::Graphics::Renderer& renderer
+    ) const;
+
+    void renderHeldWeapon(
+        Engine::Graphics::Renderer& renderer,
+        const Vector2& origin,
+        const Vector2& direction
+    ) const;
 
 private:
-	std::string name;
-	int level = 1;
-	UniquePtr<Avatar> avatar;
-	std::vector<UniquePtr<Weapon>> weapons;
-	UniquePtr<Shield> shield;
-	int current = 0;
+    std::string name;
+    AvatarVariant avatarVariant;
+    UniquePtr<Avatar> avatar;
+    std::vector<UniquePtr<Weapon>> weapons;
+    UniquePtr<Shield> shield;
+    Inventory inventory;
+    std::vector<Key> keys;
+    int current = 0;
+    int level = 1;
+    bool isWeaponReady = false;
+    bool isUnlimitedAmmo = false;
 };

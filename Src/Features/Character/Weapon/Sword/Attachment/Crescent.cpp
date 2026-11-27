@@ -1,8 +1,10 @@
 #include "Crescent.h"
 
+Crescent::Crescent(const std::string& name): SwordPart(name) {}
+
 float Crescent::length() const { return 0.0f; }
 
-void Crescent::modify(SwordStats& stats) const { stats.halfArc += 0.25f; }
+void Crescent::modify(SwordStats& stats) const { stats.halfArc += 0.125f; }
 
 void Crescent::render(Engine::Graphics::Renderer& renderer, const SwordMount& mount) const
 {

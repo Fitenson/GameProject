@@ -1,49 +1,66 @@
 #pragma once
-
-#include <string>
 #include <vector>
 #include <raylib.h>
 #include "Engine/Graphics.h"
-#include "./Map/Map.h"
-#include "./Map/Stage.h"
+#include "Engine/DataStructure.h"
 #include "../Spawner/EnemySpawner.h"
 #include "../Spawner/ItemSpawner.h"
-#include "../Character/Combat/AttackContext.h"
+#include "../Character/Combat/Target.h"
+#include "./Room/Room.h"
 
-class World {
+class GameVisitor;
+
+//  Manage room hierarchy using N-ary tree, contains current room display, controls the camera and enemy and item spawning
+class World : public Engine::DataStructure::TreeNode {
 public:
-	World(const StageConfig& config);
+    World();
 
-	static constexpr float exploreRadius = 300.0f;
+    typedef Engine::DataStructure::NTree<UniquePtr<Room>, 3> RoomTree;
 
-	Map& getMap();
-	const Map& getMap() const;
-	Stage& getStage();
-	const Stage& getStage() const;
-	EnemySpawner& getEnemySpawner();
-	ItemSpawner& getItemSpawner();
+    //  Maximum distance used when exploring the room
+    static constexpr float exploreRadius = 300.0f;
 
-	Vector2 getFocus() const;
-	void setFocus(const Vector2& focus);
+    static constexpr float Deadzone = 0.1f;
 
-	Engine::Graphics::CameraController& getCamera();
-	const Engine::Graphics::CameraController& getCamera() const;
+    EnemySpawner& getEnemySpawner();
+    ItemSpawner& getItemSpawner();
 
-	void update(float deltaTime, const Vector2& playerPosition, std::vector<Target>& targets);
-	void drawChunks(Engine::Graphics::Renderer& renderer) const;
-	void drawEntities(Engine::Graphics::Renderer& renderer) const;
-	void collectTargets(std::vector<Enemy*>& out);
-	std::vector<Item> collectItems(const Vector2& playerPosition);
+    Vector2 getFocus() const;
+    void setFocus(const Vector2& focus);
+
+    Engine::Graphics::CameraController& getCamera();
+    const Engine::Graphics::CameraController& getCamera() const;
+
+    UniquePtr<RoomTree>& getRooms();
+
+    Room* getCurrentRoom();
+    void setCurrentRoom(Room* room);
+
+    // Moves the camera and updates the current room state
+    void update(
+        float deltaTime,
+        const Vector2& playerPosition
+    );
+
+    // Draws the current room, puzzle objects, prisoner, items and enemies.
+    void render(Engine::Graphics::Renderer& renderer);
+
+    // Collects living enemies of the current room near the camera focus.
+    void collectTargets(std::vector<Zombie*>& targets);
+
+    // Lets a visitor act on the spawners and on the current room.
+    void accept(GameVisitor& visitor);
 
 private:
-	Map map;
-	Engine::Graphics::CameraController camera;
-	EnemySpawner enemySpawner;
-	ItemSpawner itemSpawner;
-	Stage stage;
-	Vector2 exploreCenter{ 0.0f, 0.0f };
+    //  Render entities in the current room
+    void renderEntities(Engine::Graphics::Renderer& renderer);
 
-	static constexpr float deadzone = 0.1f;
+    //  Keep the camera following the moving character
+    void followDeadzone(const Vector2& target);
 
-	void followDeadzone(Engine::Graphics::CameraController& camera, const Vector2& target);
+    UniquePtr<RoomTree> rooms;
+    Room* currentRoom;
+    Engine::Graphics::CameraController camera;
+    EnemySpawner enemySpawner;
+    ItemSpawner itemSpawner;
 };

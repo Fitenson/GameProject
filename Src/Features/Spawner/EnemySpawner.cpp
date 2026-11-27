@@ -1,28 +1,23 @@
+// EnemySpawner.cpp
 #include <algorithm>
 #include <cmath>
 #include "EnemySpawner.h"
+#include "../World/Room/Room.h"
 #include "../World/Map/Map.h"
 #include "../World/Map/Chunk.h"
 #include "../World/Map/Cell.h"
+#include "../Monster/Zombie.h"
+#include "../Monster/ZombieKing.h"
+#include "../Game/Visitor/GameVisitor.h"
 
-void EnemySpawner::configure(const EnemyScale& newScale) { scale = newScale; }
+float EnemySpawner::getSpawnTimer() const { return spawnTimer; }
+void EnemySpawner::setSpawnTimer(float seconds) { spawnTimer = seconds; }
 
-std::vector<Zombie>& EnemySpawner::getZombies() { return zombies; }
-const std::vector<Zombie>& EnemySpawner::getZombies() const { return zombies; }
+float EnemySpawner::getSpawnInterval() const { return spawnInterval; }
+void EnemySpawner::setSpawnInterval(float seconds) { spawnInterval = seconds; }
 
-void EnemySpawner::clear() { zombies.clear(); kills = 0; }
-
-int EnemySpawner::getAlive() const
-{
-	return static_cast<int>(std::count_if(zombies.begin(), zombies.end(), [](const Zombie& z) { return !z.isDead(); }));
-}
-
-int EnemySpawner::consumeKills()
-{
-	const int result = kills;
-	kills = 0;
-	return result;
-}
+int EnemySpawner::getMaxAlive() const { return maxAlive; }
+void EnemySpawner::setMaxAlive(int count) { maxAlive = count; }
 
 float EnemySpawner::spawnDistance(float viewRadius) const
 {
@@ -30,7 +25,6 @@ float EnemySpawner::spawnDistance(float viewRadius) const
 	return viewRadius + spawnChunksBeyondView * chunkSize;
 }
 
-// A point on the ring just outside the vision circle, inside the map and off obstacles when possible.
 Vector2 EnemySpawner::pickSpawnPoint(const Vector2& center, float viewRadius, const Map& map) const
 {
 	const Rectangle bounds = map.getPixelBounds();
@@ -47,78 +41,39 @@ Vector2 EnemySpawner::pickSpawnPoint(const Vector2& center, float viewRadius, co
 		if (inMap && !map.isBlocked(point)) return point;
 	}
 
-	// Fallback: never fail, or the stage would wait for an enemy that does not exist.
+	// Fallback: never fail.
 	point.x = std::clamp(point.x, bounds.x + margin, bounds.x + bounds.width - margin);
 	point.y = std::clamp(point.y, bounds.y + margin, bounds.y + bounds.height - margin);
 	return point;
 }
 
-void EnemySpawner::spawn(const Vector2& position)
+UniquePtr<Zombie> EnemySpawner::create(const Vector2& position, const EnemyScale& scale) const
 {
-	zombies.emplace_back(position);
-	zombies.back().applyLevel(scale.level, scale.health, scale.speed, scale.damage);
+	UniquePtr<Zombie> zombie = makeUnique<Zombie>(position);
+	zombie->applyLevel(scale.level, scale.health, scale.speed, scale.damage);
+	return zombie;
 }
 
-void EnemySpawner::update(float deltaTime, std::vector<Target>& targets, const Vector2& center, float viewRadius,
-	int spawnCount, const Map& map)
+void EnemySpawner::recycle(Room& room, const Vector2& center, float viewRadius)
 {
-	for (int i = 0; i < spawnCount; ++i) spawn(pickSpawnPoint(center, viewRadius, map));
-
 	const float limit = spawnDistance(viewRadius) * 1.6f;
 	const float limitSquared = limit * limit;
 
-	for (Zombie& zombie : zombies) {
-		// Each zombie chases and attacks the nearest living target.
-		Target* nearest = nullptr;
-		float best = 1e18f;
-		const Vector2 p = zombie.getPosition();
+	for (UniquePtr<Zombie>& enemy : room.getEnemies()) {
+		if (enemy->isDead()) continue;
+		if (dynamic_cast<ZombieKing*>(enemy.get())) continue;
 
-		for (Target& target : targets) {
-			if (!target.alive) continue;
-			const float dx = target.position.x - p.x;
-			const float dy = target.position.y - p.y;
-			const float d = dx * dx + dy * dy;
-			if (d < best) { best = d; nearest = &target; }
+		const Vector2 p = enemy->getHitPosition();
+		const float dx = p.x - center.x;
+		const float dy = p.y - center.y;
+
+		if (dx * dx + dy * dy > limitSquared) {
+			enemy->teleport(pickSpawnPoint(center, viewRadius, room.getMap()));
 		}
-
-		if (nearest) zombie.setTarget(nearest->position);
-		zombie.update(deltaTime);
-		if (nearest) nearest->damage += zombie.updateAttack(deltaTime, nearest->position, nearest->radius);
-
-		if (zombie.claimKill()) { ++kills; continue; }
-		if (zombie.isDead()) continue;
-
-		// Fell far behind the player: move it back to the ring instead of losing it.
-		const float dx = p.x - center.x, dy = p.y - center.y;
-		if (dx * dx + dy * dy > limitSquared) zombie.setPosition(pickSpawnPoint(center, viewRadius, map));
-	}
-
-	std::erase_if(zombies, [](const Zombie& zombie) { return zombie.isRemovable(); });
-}
-
-// Zombies are only drawn inside the vision circle.
-void EnemySpawner::render(Engine::Graphics::Renderer& renderer, const Vector2& viewCenter, float viewRadius) const
-{
-	const float radiusSquared = viewRadius * viewRadius;
-
-	for (const Zombie& zombie : zombies) {
-		const Vector2 p = zombie.getPosition();
-		const float dx = p.x - viewCenter.x;
-		const float dy = p.y - viewCenter.y;
-		if (dx * dx + dy * dy <= radiusSquared) zombie.render(renderer);
 	}
 }
 
-void EnemySpawner::collectTargets(std::vector<Enemy*>& out, const Vector2& viewCenter, float viewRadius)
+void EnemySpawner::accept(GameVisitor& visitor)
 {
-	const float radiusSquared = viewRadius * viewRadius;
-
-	for (Zombie& zombie : zombies) {
-		if (zombie.isDead()) continue;
-
-		const Vector2 p = zombie.getPosition();
-		const float dx = p.x - viewCenter.x;
-		const float dy = p.y - viewCenter.y;
-		if (dx * dx + dy * dy <= radiusSquared) out.push_back(&zombie);
-	}
+	visitor.visit(*this);
 }

@@ -1,6 +1,6 @@
 #pragma once
 
-enum class TileType { Grass, Path, Tree, Rock, Wall, Gate, SwitchOff, SwitchOn, Cage };
+enum class TileType { Grass, Tree, Wall, Path, Rock, Gate, Cage, SwitchOff, SwitchOn, Floor };
 
 inline bool isBlocking(TileType type) {
 	return type == TileType::Tree ||

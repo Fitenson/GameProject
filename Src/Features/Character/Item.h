@@ -1,5 +1,4 @@
 #pragma once
-
 #include<variant>
 #include <raylib.h>
 #include "./Weapon/Gun/GunAttachment.h"

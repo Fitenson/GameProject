@@ -1,5 +1,7 @@
 #include "Guard.h"
 
+Guard::Guard(const std::string& name): SwordPart(name) {}
+
 float Guard::length() const { return 3.0f; }
 
 void Guard::render(Engine::Graphics::Renderer& renderer, const SwordMount& mount) const

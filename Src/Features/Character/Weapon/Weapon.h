@@ -1,11 +1,11 @@
 #pragma once
-
 #include <string>
 #include "Engine/Graphics.h"
-#include "../Combat/AttackContext.h"
 #include "../Combat/HandPose.h"
 #include "../Item.h"
 #include "AmmoInfo.h"
+
+ class GameVisitor;
 
 class Weapon {
 public:
@@ -14,9 +14,22 @@ public:
 	static constexpr int MaxLevel = 5;
 
 	bool isFiring() const;
-	float getMovementMultiplier() const;
 
-	void update(float deltaTime, const AttackContext& context, bool triggerPressed, bool triggerHeld);
+	virtual float getDamageMultiplier() const;
+	virtual void setDamageMultiplier(float damageMultiplier);
+
+	virtual float getMovementMultiplier() const;
+	virtual void setMovementMultiplier(float multiplier);
+
+	virtual float getCooldown() const;
+	virtual void setCooldown(float cooldown);
+
+	virtual float getCooldownLeft() const;
+	virtual void setCooldownLeft(float cooldownLeft);
+
+	virtual float getFiringTimer() const;
+	virtual void setFiringTimer(float firingTimer);
+
 	virtual void renderHeld(Engine::Graphics::Renderer& renderer, const Vector2& origin, const Vector2& direction) const = 0;
 	virtual void renderEffects(Engine::Graphics::Renderer& renderer) const {}
 	virtual AmmoInfo getAmmoInfo() const;
@@ -30,28 +43,17 @@ public:
 
 	static std::string getAttachmentName(const Attachment& attachment);
 
+	virtual void accept(GameVisitor& visitor);
+
 protected:
 	Weapon(const std::string& name, float cooldown, float damageMultiplier, bool automatic);
 
-	virtual void onAttack(const AttackContext& context) = 0;
-	virtual void onUpdate(float deltaTime, const AttackContext& context) {}
-	void setMovementMultiplier(float multiplier);
-
-	float damageOf(const AttackContext& context) const;
-	static bool inCone(const Vector2& origin, const Vector2& direction, const Vector2& targetPosition, float targetRadius, float range, float halfAngleRadians);
-
-private:
-	static constexpr float FiringGrace = 0.2f;   // stays "firing" briefly after the trigger is released
-
 	std::string name;
-	float cooldown;
+	float cooldown = 0.4f;
 	float cooldownLeft = 0.0f;
 	float damageMultiplier;
 	float movementMultiplier = 1.0f;
-	float firingTimer = 0.0f;
+	float firingTimer = 0.4f;
 	int level = 1;
 	bool automatic;
-
-	static std::string attachmentName(GunAttachment attachment);
-	static std::string attachmentName(SwordAttachment attachment);
 };

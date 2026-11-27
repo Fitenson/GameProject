@@ -1,5 +1,4 @@
 #pragma once
-
 #include <vector>
 #include "Engine/Core.h"
 #include "../NPC/Ally.h"
@@ -22,4 +21,6 @@ public:
 	// The avatar only says it wants a clone. GameState creates the Ally,
 	// so Avatar never depends on Ally (no circular include).
 	bool summonsClone() const override { return true; }
+
+	void accept(GameVisitor& visitor) override;
 };

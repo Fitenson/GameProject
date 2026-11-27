@@ -1,99 +1,128 @@
 #include <utility>
+#include <vector>
 #include "NavigationStack.h"
 
-void NavigationStack::push(UniquePtr<Screen> screen)
-{
-	if (screen) enqueue(Action::Push, std::move(screen));
-}
-void NavigationStack::pop() { enqueue(Action::Pop); }
-void NavigationStack::replace(UniquePtr<Screen> screen)
-{
-	if (screen) enqueue(Action::Replace, std::move(screen));
-}
-void NavigationStack::clear() { enqueue(Action::Clear); }
+namespace Engine::Navigation {
+    void NavigationStack::push(UniquePtr<Screen> screen)
+    {
+        if (!screen) {
+            return;
+        }
 
-Screen* NavigationStack::getCurrent() { return screens.empty() ? nullptr : screens.back().get(); }
-const Screen* NavigationStack::getCurrent() const { return screens.empty() ? nullptr : screens.back().get(); }
-bool NavigationStack::isEmpty() const { return screens.empty(); }
-size_t NavigationStack::size() const { return screens.size(); }
+        Screen* current = getCurrent();
 
-void NavigationStack::enqueue(Action action, UniquePtr<Screen> screen)
-{
-	pending.push_back(Command{ action, std::move(screen) });
-	flush();
-}
+        if (current) {
+            current->onPause();
+        }
 
-// Applies queued requests in order. Does nothing while a screen is mid-update.
-void NavigationStack::flush()
-{
-	if (busy) return;
-	busy = true;
+        Screen* newScreen = screen.get();
 
-	while (!pending.empty()) {
-		Command command = std::move(pending.front());
-		pending.erase(pending.begin());
-		apply(command);
-	}
+        if (screens.push(std::move(screen))) {
+            newScreen->onEnter();
+        }
+    }
 
-	busy = false;
-}
+    void NavigationStack::pop()
+    {
+        Screen* current = getCurrent();
 
-void NavigationStack::apply(Command& command)
-{
-	switch (command.action) {
-	case Action::Push:
-		doPush(std::move(command.screen), true);
-		break;
-	case Action::Pop:
-		doPop(true);
-		break;
-	case Action::Replace:
-		doPop(false);
-		doPush(std::move(command.screen), false);
-		break;
-	case Action::Clear:
-		while (!screens.empty()) doPop(false);
-		break;
-	}
-}
+        if (!current) {
+            return;
+        }
 
-void NavigationStack::doPush(UniquePtr<Screen> screen, bool pausePrevious)
-{
-	if (pausePrevious && !screens.empty()) screens.back()->onPause();
-	screens.push_back(std::move(screen));
-	screens.back()->onEnter();
-}
+        current->onExit();
+        screens.pop();
 
-void NavigationStack::doPop(bool resumePrevious)
-{
-	if (screens.empty()) return;
+        Screen* previous = getCurrent();
 
-	screens.back()->onExit();
-	screens.pop_back();   // the screen is destroyed here
+        if (previous) {
+            previous->onResume();
+        }
+    }
 
-	if (resumePrevious && !screens.empty()) screens.back()->onResume();
-}
+    void NavigationStack::replace(UniquePtr<Screen> screen)
+    {
+        if (!screen) {
+            return;
+        }
 
-void NavigationStack::update(float deltaTime)
-{
-	if (screens.empty()) return;
+        Screen* current = getCurrent();
 
-	busy = true;                                   // defer push/pop requests made by the screen
-	screens.back()->update(deltaTime, *this);
-	busy = false;
+        if (current) {
+            current->onExit();
+        }
 
-	flush();
-}
+        screens.replace(std::move(screen));
 
-void NavigationStack::render(Engine::Graphics::Renderer& renderer)
-{
-	if (screens.empty()) return;
+        Screen* newScreen = getCurrent();
 
-	// Find the lowest screen that has to be drawn: the top one, or the first opaque one below it.
-	size_t first = screens.size() - 1;
-	while (first > 0 && !screens[first]->isOpaque()) --first;
+        if (newScreen) {
+            newScreen->onEnter();
+        }
+    }
 
-	for (size_t i = first; i < screens.size(); ++i) {
-		screens[i]->render(renderer);
-	}
+    void NavigationStack::clear()
+    {
+        while (!screens.isEmpty()) {
+            Screen* current = getCurrent();
+
+            if (current) {
+                current->onExit();
+            }
+
+            screens.pop();
+        }
+    }
+
+    Screen* NavigationStack::getCurrent()
+    {
+        UniquePtr<Screen>* current = screens.getTop();
+
+        return current ? current->get() : nullptr;
+    }
+
+    bool NavigationStack::isEmpty() const
+    {
+        return screens.isEmpty();
+    }
+
+    int NavigationStack::size() const
+    {
+        return screens.size();
+    }
+
+    void NavigationStack::update(float deltaTime)
+    {
+        Screen* current = getCurrent();
+
+        if (current) {
+            current->update(deltaTime);
+        }
+    }
+
+    void NavigationStack::render(
+        Engine::Graphics::Renderer& renderer)
+    {
+        std::vector<Screen*> visible;
+
+        screens.forEachUntil(
+            [&visible](UniquePtr<Screen>& screen) {
+                if (!screen) {
+                    return true;
+                }
+
+                visible.push_back(screen.get());
+
+                return !screen->isOpaque();
+            }
+        );
+
+        // Render from bottom to top.
+        for (auto it = visible.rbegin();
+            it != visible.rend();
+            ++it) {
+            (*it)->render();
+        }
+    }
+
 }

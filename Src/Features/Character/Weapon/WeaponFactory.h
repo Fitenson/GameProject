@@ -3,7 +3,7 @@
 #include "Engine/Core.h"
 #include "Weapon.h"
 
-enum WeaponType { Gun, Sword, HeavyGun };
+enum class WeaponType { Gun, Sword, HeavyGun };
 
 class WeaponFactory
 {

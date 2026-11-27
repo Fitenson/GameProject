@@ -4,7 +4,8 @@
 
 class Scope : public GunPart {
 public:
-	Scope(float extraRange = 250.0f);
+	Scope() = default;
+	Scope(const std::string& name, float extraRange = 250.0f);
 
 	float length() const override;
 	void modify(GunStats& stats) const override;

@@ -12,4 +12,5 @@ UniquePtr<Avatar> AvatarFactory::createAvatar(AvatarVariant variant) {
 		case AvatarVariant::Tanker:
 			return makeUnique<Tanker>();
 	}
+	return makeUnique<Soldier>();
 }

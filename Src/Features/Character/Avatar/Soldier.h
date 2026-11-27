@@ -14,6 +14,7 @@ public:
 	float getFireRateMultiplier() const override { return isAbilityActive() ? 2.0f : 1.0f; }
 	bool hasUnlimitedAmmo() const override { return isAbilityActive(); }
 
+	void accept(GameVisitor& visitor) override;
 
 private:
     static constexpr float OverdriveMultiplier = 1.25f;

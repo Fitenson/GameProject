@@ -4,7 +4,8 @@
 
 class Barrel : public GunPart {
 public:
-	Barrel(float length = 18.0f);
+	Barrel() = default;
+	Barrel(const std::string& name, float length = 18.0f);
 
 	float length() const override;
 	void modify(GunStats& stats) const override;

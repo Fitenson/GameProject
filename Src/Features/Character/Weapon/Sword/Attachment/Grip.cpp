@@ -1,5 +1,7 @@
 #include "Grip.h"
 
+Grip::Grip(const std::string& name): SwordPart(name) {}
+
 float Grip::length() const { return 10.0f; }
 
 void Grip::render(Engine::Graphics::Renderer& renderer, const SwordMount& mount) const

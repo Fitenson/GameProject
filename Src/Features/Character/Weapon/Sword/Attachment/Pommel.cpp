@@ -1,5 +1,7 @@
 #include "Pommel.h"
 
+Pommel::Pommel(const std::string& name): SwordPart(name) {}
+
 float Pommel::length() const { return 4.0f; }
 
 void Pommel::render(Engine::Graphics::Renderer& renderer, const SwordMount& mount) const

@@ -1,78 +1,57 @@
 #pragma once
-
-#include <cstdint>
-#include <string>
 #include <vector>
 #include <raylib.h>
 #include "Chunk.h"
 #include "TileType.h"
-#include "../Puzzle/Puzzle.h"
-#include "../Map/StageConfig.h"
+#include "MapGenerator.h"
+#include "../Room/RoomConfig.h"
 
 class Map {
 public:
-	static constexpr float CageReach = 40.0f;
-
 	Map() = default;
-	Map(const StageConfig& config);
+	Map(const RoomConfig& config);
+	Map(MapLayout layout);
 
-	const std::string& getName() const;
+	// Chunks info
 	std::vector<Chunk>& getExploredChunks();
 	const std::vector<Chunk>& getExploredChunks() const;
-
 	void loadChunks(const Vector2& center, float radius);
 	bool isChunkExplored(int chunkX, int chunkY) const;
 
-	TileType getTile(int cellX, int cellY) const;     // outside the map counts as Tree
+	// Tiles info
+	TileType getTile(int cellX, int cellY) const;
+	void setTile(int cellX, int cellY, TileType type);
 	bool isBlocked(const Vector2& worldPosition) const;
+
+	// Layout info
 	const Vector2& getSpawn() const;
 	const std::vector<Vector2>& getWaypoints() const;
 	Rectangle getPixelBounds() const;
 	int getCellsX() const;
 	int getCellsY() const;
 
-	// ---- Puzzles
-	void update(float deltaTime);                     // timed switches, wrong-rune flash
-	void notifyKills(int totalKills);                 // opens kill gates
-	bool interact(const Vector2& worldPosition);      // E: item, then locked door
-	std::string getPrompt(const Vector2& worldPosition) const;   // "" when nothing is near
-	std::string getObjective() const;
-	bool allGatesOpen() const;
-	const std::vector<PuzzleItem>& getItems() const;
-	const std::vector<PuzzleGate>& getGates() const;
-	int getKeysHeld() const;
-
-	// ---- Prisoner
-	bool isNearCage(const Vector2& worldPosition) const;
-	bool freePrisoner(const Vector2& worldPosition);
-	bool isPrisonerFreed() const;
-	const Vector2& getPrisonerPosition() const;
-	Rectangle getCageBounds() const;
-
 private:
-	std::string name;
-	int cellsX = 0, cellsY = 0, chunksX = 0, chunksY = 0;
-
+	//	Chunks around the character
 	std::vector<Chunk> exploredChunks;
+
+	//	Types of road display
 	std::vector<TileType> tiles;
+
+	//	Turning point of roads inside a map
 	std::vector<Vector2> waypoints;
-	std::vector<PuzzleItem> items;
-	std::vector<PuzzleGate> gates;
+
+	//	Where character spawn in a map
 	Vector2 spawn{ 0.0f, 0.0f };
 
-	int cageX = 0, cageY = 0;
-	bool prisonerFreed = false;
-	Vector2 prisoner{ 0.0f, 0.0f };
+	//	Total dimensions of the map, measured in cells and chunks
+	int cellsX = 0, cellsY = 0, chunksX = 0, chunksY = 0;
 
-	int keysHeld = 0;
-	int totalKills = 0;
-
-	void setTile(int cellX, int cellY, TileType type);
-	void openGate(size_t index);
-	int findItem(const Vector2& worldPosition) const;
-	void use(PuzzleItem& item);
-	bool allActive(size_t gate, ItemKind kind) const;
+	//	To load chunks as player move the character
 	void loadChunk(int chunkX, int chunkY);
+
+	//	Remove chunks that move far from player
 	void unloadDistantChunks(const Vector2& center, float radius);
+
+	//	Check if the character circle view touches chunk
 	static bool circleTouchesChunk(const Vector2& center, float radius, int chunkX, int chunkY);
 };

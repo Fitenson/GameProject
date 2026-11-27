@@ -1,20 +1,20 @@
 #include "Engine/Graphics.h"
 #include "Assasin.h"
+#include "../../Game/Visitor/GameVisitor.h"
 
 Assasin::Assasin() {
 	this->role = "Assasin";
 	this->stats = {
-		.hp = 75,
-		.maxHp = 75,
-		.damage = 60,
+		.hp = 100,
+		.maxHp = 100,
+		.damage = 25,
 		.armor = 10,
-		.movementSpeed = 80,
-		.attackSpeed = 35
+		.movementSpeed = 225,
+		.attackSpeed = 1
 	};
 }
 
 Assasin::Assasin(const Assasin& other): Avatar(other) {}
-
 
 AvatarLook Assasin::getLook() const
 {
@@ -31,4 +31,8 @@ AvatarLook Assasin::getLook() const
 	look.backpack = false;
 	look.scarf = true;
 	return look;
+}
+
+void Assasin::accept(GameVisitor& visitor) {
+	visitor.visit(*this);
 }

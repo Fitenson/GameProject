@@ -1,5 +1,7 @@
 #include "Serrations.h"
 
+Serrations::Serrations(const std::string& name): SwordPart(name) {}
+
 float Serrations::length() const { return 0.0f; }
 
 void Serrations::modify(SwordStats& stats) const { stats.damageScale *= 1.25f; }

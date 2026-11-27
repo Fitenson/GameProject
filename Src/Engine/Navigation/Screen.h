@@ -1,22 +1,35 @@
 #pragma once
-
 #include "Engine/Graphics.h"
 
-class NavigationStack;
+namespace Engine::Navigation {
+	class NavigationStack;
 
-class Screen {
-public:
-	virtual ~Screen() = default;
+	class Screen {
+	protected:
+		Engine::Graphics::Renderer& renderer;
+		Engine::Navigation::NavigationStack& navigation;
 
-	virtual void onEnter() {}    // pushed onto the stack
-	virtual void onExit() {}     // popped or replaced
-	virtual void onPause() {}    // another screen was pushed on top
-	virtual void onResume() {}   // the screen above was popped
+	public:
+		Screen(
+			Engine::Graphics::Renderer& renderer,
+			Engine::Navigation::NavigationStack& navigation
+		): renderer(renderer), navigation(navigation) {}
 
-	// Only the top screen is updated. Use `navigation` to push, pop or replace.
-	virtual void update(float deltaTime, NavigationStack& navigation) = 0;
-	virtual void render(Engine::Graphics::Renderer& renderer) = 0;
+		virtual ~Screen() = default;
 
-	// A screen that is not opaque lets the screen below it draw first (overlays).
-	virtual bool isOpaque() const { return true; }
-};
+		virtual void onEnter() {}    // pushed onto the stack
+		virtual void onExit() {}     // popped or replaced
+		virtual void onPause() {}    // another screen was pushed on top
+		virtual void onResume() {}   // the screen above was popped
+
+		Engine::Graphics::Renderer& getRenderer() const { return renderer; }
+		Engine::Navigation::NavigationStack& getNavigation() { return navigation; }
+
+		// Only the top screen is updated. Use `navigation` to push, pop or replace.
+		virtual void update(float deltaTime) = 0;
+		virtual void render() = 0;
+
+		// A screen that is not opaque lets the screen below it draw first (overlays).
+		virtual bool isOpaque() const { return true; }
+	};
+}

@@ -1,5 +1,7 @@
 #include "Fuller.h"
 
+Fuller::Fuller(const std::string& name): SwordPart(name) {}
+
 float Fuller::length() const { return 0.0f; }
 
 void Fuller::modify(SwordStats& stats) const

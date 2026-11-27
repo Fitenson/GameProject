@@ -1,14 +1,6 @@
 #include <cmath>
 #include "Chunk.h"
 
-namespace {
-    bool insideCircle(const Vector2& p, const Vector2& center, float radius)
-    {
-        const float dx = p.x - center.x, dy = p.y - center.y;
-        return dx * dx + dy * dy <= radius * radius;
-    }
-}
-
 Chunk::Chunk(const Vector2& position, const std::vector<TileType>& tiles) : position(position)
 {
     cells.reserve(Width * Height);
@@ -36,8 +28,6 @@ Rectangle Chunk::getBounds() const {
     return Rectangle{ position.x * width, position.y * height, width, height };
 }
 
-// Pass 1: flat things (ground, walls, gates, grass specks).
-// Levers only get their dirt tile here; the lever itself is drawn in pass 2.
 void Chunk::renderGround(Engine::Graphics::Renderer& renderer, const Vector2& center, float radius) const
 {
     const Rectangle bounds = getBounds();
@@ -48,8 +38,8 @@ void Chunk::renderGround(Engine::Graphics::Renderer& renderer, const Vector2& ce
         const Vector2& local = cell.getPosition();
         const Rectangle rect{ bounds.x + local.x * size, bounds.y + local.y * size, size, size };
         const Vector2 cellCenter{ rect.x + size * 0.5f, rect.y + size * 0.5f };
-        if (!insideCircle(cellCenter, center, radius)) continue;
-
+        if (!Chunk::insideCircle(cellCenter, center, radius)) continue;
+        
         const int worldX = static_cast<int>(position.x * Width) + static_cast<int>(local.x);
         const int worldY = static_cast<int>(position.y * Height) + static_cast<int>(local.y);
         const uint32_t hash = hashCell(worldX, worldY);
@@ -60,14 +50,18 @@ void Chunk::renderGround(Engine::Graphics::Renderer& renderer, const Vector2& ce
             const unsigned char v = static_cast<unsigned char>(hash % 18);
             ground = Color{ static_cast<unsigned char>(88 + v), static_cast<unsigned char>(90 + v),
                             static_cast<unsigned char>(96 + v), 255 };
-        }
-        else if (type == TileType::Path || type == TileType::Gate || type == TileType::Cage ||
+        } else if (type == TileType::Path || type == TileType::Gate || type == TileType::Cage ||
             type == TileType::SwitchOff || type == TileType::SwitchOn) {
             const unsigned char v = static_cast<unsigned char>((hash >> 8) % 24);
             ground = Color{ static_cast<unsigned char>(125 + v), static_cast<unsigned char>(87 + v),
                             static_cast<unsigned char>(49 + v / 2), 255 };
-        }
-        else {
+        } else if (type == TileType::Floor) {
+            const bool checker = ((worldX + worldY) & 1) == 0;
+            const unsigned char v = static_cast<unsigned char>((hash >> 8) % 8);
+            ground = checker
+                ? Color{ static_cast<unsigned char>(168 + v), static_cast<unsigned char>(172 + v), static_cast<unsigned char>(176 + v), 255 }
+            : Color{ static_cast<unsigned char>(152 + v), static_cast<unsigned char>(156 + v), static_cast<unsigned char>(162 + v), 255 };
+        } else {
             const unsigned char v = static_cast<unsigned char>(hash % 35);
             ground = Color{ static_cast<unsigned char>(28 + v / 4), static_cast<unsigned char>(105 + v),
                             static_cast<unsigned char>(35 + v / 3), 255 };
@@ -76,19 +70,18 @@ void Chunk::renderGround(Engine::Graphics::Renderer& renderer, const Vector2& ce
 
         if (type == TileType::Wall) {
             renderer.drawRectangleOutline(rect, 1.0f, Color{ 60, 62, 68, 255 });
-        }
-        else if (type == TileType::Gate) {
+        } else if (type == TileType::Gate) {
             renderer.drawRectangle(rect, Color{ 110, 70, 35, 255 });
             renderer.drawRectangle(Rectangle{ rect.x, rect.y + size * 0.4f, size, 2.0f }, Color{ 55, 55, 62, 255 });
             renderer.drawRectangleOutline(rect, 1.0f, Color{ 45, 30, 15, 255 });
-        }
-        else if (type == TileType::Grass && (hash % 100) < 12) {
+        } else if (type == TileType::Floor) {
+            renderer.drawRectangleOutline(rect, 1.0f, Color{ 120, 124, 130, 120 });
+        } else if (type == TileType::Grass && (hash % 100) < 12) {
             renderer.drawCircle(cellCenter, 0.8f, Color{ 130, 175, 65, 255 });
         }
     }
 }
 
-// Pass 2: trees, rocks and levers, drawn over the neighbouring cells so tall objects overlap.
 void Chunk::renderObjects(Engine::Graphics::Renderer& renderer, const Vector2& center, float radius) const
 {
     const Rectangle bounds = getBounds();
@@ -102,7 +95,7 @@ void Chunk::renderObjects(Engine::Graphics::Renderer& renderer, const Vector2& c
 
         const Vector2& local = cell.getPosition();
         const Vector2 cellCenter{ bounds.x + (local.x + 0.5f) * size, bounds.y + (local.y + 0.5f) * size };
-        if (!insideCircle(cellCenter, center, radius)) continue;
+        if (!Chunk::insideCircle(cellCenter, center, radius)) continue;
 
         const int worldX = static_cast<int>(position.x * Width) + static_cast<int>(local.x);
         const int worldY = static_cast<int>(position.y * Height) + static_cast<int>(local.y);

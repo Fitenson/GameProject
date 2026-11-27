@@ -1,5 +1,7 @@
 #include "Receiver.h"
 
+Receiver::Receiver(const std::string& name): GunPart(name) {}
+
 float Receiver::length() const { return 14.0f; }
 
 void Receiver::render(Engine::Graphics::Renderer& renderer, const GunMount& mount) const

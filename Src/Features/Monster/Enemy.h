@@ -1,6 +1,10 @@
+// Enemy.h
 #pragma once
 
 #include <raylib.h>
+#include "Engine/Graphics.h"
+
+class GameVisitor;
 
 class Enemy {
 public:
@@ -9,12 +13,19 @@ public:
 	virtual Vector2 getHitPosition() const = 0;
 	virtual float getHitRadius() const = 0;
 
+	virtual void update(float deltaTime) = 0;                 // timers only
+	virtual void render(Engine::Graphics::Renderer& renderer) const = 0;
+	virtual void renderDeath(Engine::Graphics::Renderer& renderer) const = 0;
+
+	virtual void setTarget(const Vector2& target) = 0;
+	virtual void teleport(const Vector2& position) = 0;
+	virtual void accept(GameVisitor& visitor) = 0;
+
 	virtual void takeDamage(float damage) = 0;
 	virtual void stun(float seconds) = 0;
-	virtual void renderDeath(Engine::Graphics::Renderer& renderer) const = 0;
 	virtual bool isDead() const = 0;
 	virtual bool isRemovable() const = 0;
-	virtual float updateAttack(float deltaTime, const Vector2& targetPosition, float targetRadius) = 0;
+	virtual float updateAttack(float deltaTime, const Vector2& targetPosition, float targetRadius) { return 0.0f; }
 
 	bool claimKill()
 	{

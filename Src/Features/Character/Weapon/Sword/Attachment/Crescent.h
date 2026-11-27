@@ -4,6 +4,9 @@
 
 class Crescent : public SwordPart {
 public:
+	Crescent() = default;
+	Crescent(const std::string& name);
+
 	float length() const override;
 	void modify(SwordStats& stats) const override;
 	void render(Engine::Graphics::Renderer& renderer, const SwordMount& mount) const override;

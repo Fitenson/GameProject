@@ -1,5 +1,7 @@
 #include "Suppressor.h"
 
+Suppressor::Suppressor(const std::string& name): GunPart(name) {}
+
 float Suppressor::length() const { return 14.0f; }
 
 void Suppressor::modify(GunStats& stats) const

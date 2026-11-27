@@ -6,7 +6,9 @@
 
 class Magazine : public GunPart {
 public:
-	explicit Magazine(
+	Magazine() = default;
+	Magazine(
+		const std::string& name,
 		float magazineLength = 30.0f,
 		int capacity = 30,
 		float reloadSpeedMultiplier = 1.0f

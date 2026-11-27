@@ -35,4 +35,8 @@ namespace Engine::UI {
             modifier.getTextColor()
         );
     }
+
+    const std::string& Label::getText() const { return text; }
+    void Label::setText(const std::string& text) { this->text = text; }
+    void Label::setModifier(const Modifier& modifier) { this->modifier = modifier; }
 }

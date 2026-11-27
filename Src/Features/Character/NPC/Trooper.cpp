@@ -3,11 +3,11 @@
 Trooper::Trooper() {
 	this->role = "Trooper";
 	this->stats = {
-		.hp = 80,
-		.maxHp = 80,
-		.damage = 12,
-		.armor = 16,
-		.movementSpeed = 30,
-		.attackSpeed = 16
+		.hp = 120,
+		.maxHp = 120,
+		.damage = 15,
+		.armor = 15,
+		.movementSpeed = 195,
+		.attackSpeed = 1
 	};
 }

@@ -1,14 +1,19 @@
 #pragma once
-
 #include "Engine/Core.h"
 #include "Engine/Graphics.h"
 #include "../GunStats.h"
 #include "../GunMount.h"
 
 class GunPart {
+protected:
+	std::string name;
+
 public:
 	GunPart() = default;
+	GunPart(const std::string& name): name(name) {}
 	virtual ~GunPart() = default;
+
+	const std::string& getName() const { return name; }
 
 	// How far this part extends the gun along the barrel axis.
 	// Mounted accessories (a scope) return 0.

@@ -1,12 +1,11 @@
 #include "Game.h"
+#include "./Visitor/GameVisitor.h"
 
-Game::Game(Engine::Application& app) : context(app), state(context) {}
+Game::Game(Engine::Application& app)
+    : context(app), state(context) {}
 
-void Game::update(float deltaTime) { 
-	context.deltaTime = deltaTime;
-	state.update();
-}
+void Game::accept(GameVisitor& visitor) { visitor.visit(*this); }
 
-void Game::render() {
-	state.react(RenderEvent{});
-}
+GameContext& Game::getContext() { return context; }
+
+GameFSM::Instance& Game::getState() { return state; }

@@ -6,6 +6,7 @@
 #include "./Attachment/Compensator.h"
 #include "./Attachment/Suppressor.h"
 #include "./Attachment/Barrel.h"
+#include "../../../Game/Visitor/GameVisitor.h"
 
 namespace
 {
@@ -21,28 +22,24 @@ namespace
     }
 }
 
-Gun::Gun()
-    : Weapon("Gun", 0.15f, 1.0f, true), modular(true)
-{
-    assemble();
+Gun::Gun() : Weapon("Gun", 0.15f, 1.0f, true) {}
+
+void Gun::accept(GameVisitor& visitor) {
+    visitor.visit(*this);
 }
 
 // Subclasses such as HeavyGun pass modular = false and build their own parts.
 Gun::Gun(
     const std::string& name,
     float cooldown,
-    float damageMultiplier,
-    bool modular
-)
-    : Weapon(name, cooldown, damageMultiplier, true), modular(modular)
-{
-}
+    float damageMultiplier
+): Weapon(name, cooldown, damageMultiplier, true) {}
 
 Gun::~Gun()
 {
     parts.clear();
 
-    for (Bullet* bullet : flying) {
+    for (Bullet* bullet : flyingBullets) {
         delete bullet;
     }
 }
@@ -51,25 +48,7 @@ bool Gun::isMuzzleDevice(GunAttachment attachment) {
     return attachment == GunAttachment::Compensator || attachment == GunAttachment::Suppressor;
 }
 
-// Physical order: magazine, receiver, scope (on top), barrel, muzzle device (at the tip).
-void Gun::assemble()
-{
-    parts.clear();
-
-    addPart(new Magazine());
-    addPart(new Receiver());
-    if (hasAttachment(GunAttachment::Scope))       addPart(new Scope());
-    addPart(new Barrel());
-    if (hasAttachment(GunAttachment::Compensator)) addPart(new Compensator());
-    if (hasAttachment(GunAttachment::Suppressor))  addPart(new Suppressor());
-}
-
-bool Gun::isModular() const { return modular; }
-
-bool Gun::hasAttachment(GunAttachment attachment) const
-{
-    return installed[indexOf(attachment)];
-}
+Gun::SinglyLinkedList& Gun::getParts() { return parts; }
 
 int Gun::getAttachmentCost(GunAttachment attachment) const
 {
@@ -79,24 +58,6 @@ int Gun::getAttachmentCost(GunAttachment attachment) const
     case GunAttachment::Suppressor:  return 80;
     default:                         return 0;
     }
-}
-
-bool Gun::setAttachment(GunAttachment attachment, bool value)
-{
-    if (!modular) return false;
-
-    // Only one muzzle device fits at the tip.
-    if (value && isMuzzleDevice(attachment)) {
-        for (GunAttachment other : { GunAttachment::Compensator, GunAttachment::Suppressor }) {
-            if (other != attachment && hasAttachment(other)) return false;
-        }
-    }
-
-    if (hasAttachment(attachment) == value) return true;
-
-    installed[indexOf(attachment)] = value;
-    assemble();
-    return true;
 }
 
 Gun::ListIterator Gun::begin() const
@@ -117,9 +78,42 @@ Magazine* Gun::getMagazine() const
         return nullptr;
     }
 
-    // getCurrent() returns a ListNode pointer.
-    // getData() returns the GunPart* stored inside the node.
     return dynamic_cast<Magazine*>(iterator.getCurrent()->getValue());
+}
+
+float Gun::getFlashTimer() const { return flashTimer; }
+void Gun::setFlashTimer(float flashTimer) { this->flashTimer = flashTimer; }
+
+float Gun::getRecoil() const { return recoil; }
+void Gun::setRecoil(float recoil) { this->recoil = recoil; }
+
+bool Gun::getIsReloading() const { return isReloading; }
+void Gun::setIsReloading(bool isReloading) { this->isReloading = isReloading; }
+
+float Gun::getReloadTime() const { return reloadTime; }
+void Gun::setReloadTime(float reloadTime) { this->reloadTime = reloadTime; }
+
+float Gun::getReloadLeft() const { return reloadLeft; }
+void Gun::setReloadLeft(float reloadLeft) { this->reloadLeft = reloadLeft; }
+
+float Gun::getTipOffset() { return tipOffset; }
+void Gun::setTipOffset(float tipOffset) { this->tipOffset = tipOffset; }
+
+bool Gun::setAttachment(GunAttachment attachment, bool value)
+{
+    switch (attachment) {
+    case GunAttachment::Scope:
+        return false;
+
+    case GunAttachment::Compensator:
+        return false;
+
+    case GunAttachment::Suppressor:
+        return false;
+
+    default:
+        return false;
+    }
 }
 
 void Gun::addPart(GunPart* part)
@@ -153,7 +147,7 @@ void Gun::rebuild()
         ++iterator;
     }
 
-    reloading = false;
+    isReloading = false;
     reloadLeft = 0.0f;
     reloadTime = BaseReloadTime / std::max(0.1f, stats.reloadSpeed);
 
@@ -177,13 +171,13 @@ bool Gun::takeBullet(Bullet*& out, bool unlimited)
 
     if (magazine == nullptr || unlimited) {
         if (unlimited) {
-            reloading = false;  // Overdrive cancels reload animation
+            isReloading = false;  // Overdrive cancels reload animation
         }
         out = makeBullet();
         return true;
     }
 
-    if (reloading) {
+    if (isReloading) {
         return false;
     }
 
@@ -216,7 +210,7 @@ void Gun::recycle(Bullet* bullet)
 
 void Gun::startReload()
 {
-    reloading = true;
+    isReloading = true;
     reloadLeft = reloadTime;
 }
 
@@ -227,95 +221,12 @@ void Gun::finishReload()
         magazine->refill();
     }
 
-    reloading = false;
+    isReloading = false;
     reloadLeft = 0.0f;
 }
 
-void Gun::onAttack(const AttackContext& context)
-{
-    Bullet* bullet = nullptr;
-
-    if (!takeBullet(bullet, context.unlimitedAmmo)) {
-        return;
-    }
-
-    flashTimer = 0.05f;
-    recoil = stats.recoil;
-
-    const Vector2 tip{
-        context.playerPosition.x + context.direction.x * tipOffset,
-        context.playerPosition.y + context.direction.y * tipOffset
-    };
-
-    bullet->fire(
-        tip,
-        context.direction,
-        stats.bulletSpeed,
-        damageOf(context),
-        stats.bulletRange
-    );
-
-    flying.push_back(bullet);
-}
-
-void Gun::onUpdate(
-    float deltaTime,
-    const AttackContext& context
-)
-{
-    if (Magazine* magazine = getMagazine()) {
-        if (reloading) {
-            reloadLeft -= deltaTime;
-
-            if (reloadLeft <= 0.0f) {
-                finishReload();
-            }
-        }
-        else if (context.reloadRequested && !magazine->isFull() && !context.unlimitedAmmo) {
-            startReload();
-        }
-    }
-
-    flashTimer = std::max(0.0f, flashTimer - deltaTime);
-    recoil = std::max(0.0f, recoil - 80.0f * deltaTime);
-
-    for (Bullet* bullet : flying) {
-        bullet->update(deltaTime);
-
-        if (!bullet->isAlive()) {
-            continue;
-        }
-
-        const Vector2 position = bullet->getPosition();
-
-        for (Enemy* target : context.targets) {
-            if (target->isDead()) {
-                continue;
-            }
-
-            const Vector2 targetPosition = target->getHitPosition();
-            const float reach = target->getHitRadius() + Bullet::radius;
-
-            const float dx = targetPosition.x - position.x;
-            const float dy = targetPosition.y - position.y;
-
-            if (dx * dx + dy * dy <= reach * reach) {
-                target->takeDamage(bullet->getDamage());
-                bullet->kill();
-                break;
-            }
-        }
-    }
-
-    std::erase_if(flying, [this](Bullet* bullet) {
-        if (bullet->isAlive()) {
-            return false;
-        }
-
-        recycle(bullet);
-        return true;
-        });
-}
+GunStats& Gun::getStats() { return stats; }
+std::vector<Bullet*>& Gun::getFlyingBullets() { return flyingBullets; }
 
 AmmoInfo Gun::getAmmoInfo() const
 {
@@ -325,7 +236,7 @@ AmmoInfo Gun::getAmmoInfo() const
         return AmmoInfo{};
     }
 
-    const float progress = reloading
+    const float progress = isReloading
         ? std::clamp(1.0f - reloadLeft / reloadTime, 0.0f, 1.0f)
         : 0.0f;
 
@@ -334,7 +245,7 @@ AmmoInfo Gun::getAmmoInfo() const
         magazine->getLoaded(),
         magazine->getCapacity(),
         reserve.size(),
-        reloading,
+        isReloading,
         progress
     };
 }
@@ -348,7 +259,7 @@ HandPose Gun::getHandPose(const Vector2& origin, const Vector2& direction) const
     pose.right = mount.pointAt(HolderGap + 5.0f, 1.0f);    // trigger hand
     pose.left = mount.pointAt(HolderGap + 12.0f, -1.0f);   // support hand
 
-    if (reloading) {
+    if (isReloading) {
         // The support hand swings to the magazine and back over the reload time.
         const float t = std::clamp(1.0f - reloadLeft / reloadTime, 0.0f, 1.0f);
         const float reach = std::sin(t * 3.14159265f);
@@ -407,7 +318,7 @@ void Gun::renderHeld(
         );
     }
 
-    if (reloading) {
+    if (isReloading) {
         const float progress = std::clamp(
             1.0f - reloadLeft / reloadTime,
             0.0f,
@@ -439,7 +350,7 @@ void Gun::renderHeld(
 
 void Gun::renderEffects(Engine::Graphics::Renderer& renderer) const
 {
-    for (const Bullet* bullet : flying) {
+    for (const Bullet* bullet : flyingBullets) {
         bullet->render(renderer);
     }
 }

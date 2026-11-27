@@ -9,35 +9,16 @@
 #include "./Attachment/Serrations.h"
 #include "./Attachment/Crescent.h"
 #include "./Attachment/Fuller.h"
+#include "../../../Game/Visitor/GameVisitor.h"
 
-Sword::Sword() : Weapon("Sword", 0.28f, 1.2f, true)
-{
-	assemble();
-}
+Sword::Sword() : Weapon("Sword", 0.28f, 1.2f, true) {}
 
 Sword::~Sword()
 {
 	parts.clear();
 }
 
-// Physical order: pommel, grip, guard, blade, then the attachments that sit on the blade.
-void Sword::assemble()
-{
-	parts.clear();
-
-	addPart(new Pommel());
-	addPart(new Grip());
-	addPart(new Guard());
-	addPart(new Blade());
-	if (hasAttachment(SwordAttachment::Serrations)) addPart(new Serrations());
-	if (hasAttachment(SwordAttachment::Fuller))     addPart(new Fuller());
-	if (hasAttachment(SwordAttachment::Crescent))   addPart(new Crescent());
-}
-
-bool Sword::hasAttachment(SwordAttachment attachment) const
-{
-	return installed[indexOf(attachment)];
-}
+Sword::SinglyLinkedList& Sword::getParts() { return parts; }
 
 int Sword::getAttachmentCost(SwordAttachment attachment) const
 {
@@ -49,43 +30,36 @@ int Sword::getAttachmentCost(SwordAttachment attachment) const
 	}
 }
 
-bool Sword::setAttachment(SwordAttachment attachment, bool value)
-{
-	if (hasAttachment(attachment) == value) return true;
-
-	installed[indexOf(attachment)] = value;
-	assemble();
-	return true;
-}
-
 Sword::ListIterator Sword::begin() const { return parts.getIterator(); }
 Sword::ListIterator Sword::end() const { return parts.getIterator().end(); }
 
 void Sword::addPart(SwordPart* part)
 {
-	if (part == nullptr) return;
+	if (!part) return;
 	if (!parts.pushBack(part)) return;
-	rebuild();
-}
 
-void Sword::rebuild()
-{
-	stats = SwordStats{};
-	tipOffset = HolderGap;
-
-	ListIterator iterator = begin();
-
-	while (iterator != end()) {
-		SwordPart* part = iterator.getCurrent()->getValue();
-
-		if (part != nullptr) {
-			part->modify(stats);
-			tipOffset += part->length();
-		}
-
-		++iterator;
+	if (dynamic_cast<Blade*>(part)) {
+		bladeStart = tipOffset;
+		bladeEnd = tipOffset + part->length();
 	}
+
+	tipOffset += part->length();
+	part->modify(stats);
 }
+
+void Sword::accept(GameVisitor& visitor) {
+	visitor.visit(*this);
+}
+
+SwordStats& Sword::getStats() { return stats; }
+
+std::array<Hand, 2>& Sword::getHands() { return hands; }
+
+size_t Sword::getNextHand() { return nextHand; };
+void Sword::setNextHand(size_t nextHand) { this->nextHand = nextHand; };
+
+float Sword::getTipOffset() const { return tipOffset; }
+void Sword::setTipOffset(float tipOffset) { this->tipOffset = tipOffset; }
 
 // The hand sits to the side of the player, perpendicular to the aim.
 Vector2 Sword::playerHand(const Vector2& playerPosition, const Vector2& direction, float side)
@@ -100,42 +74,25 @@ Vector2 Sword::playerHand(const Vector2& playerPosition, const Vector2& directio
 float Sword::swingAngle(const Hand& hand) const
 {
 	const float progress = 1.0f - hand.swingTime / stats.swingDuration;
-	return hand.centerAngle + hand.side * stats.halfArc * (1.0f - 2.0f * progress);
+	const float endAngle = hand.centerAngle - hand.side * stats.halfArc;
+
+	// Quick slash across the body, fast at the start and slow at the end.
+	if (progress < 0.7f) {
+		float t = progress / 0.7f;
+		t = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
+		return hand.centerAngle + hand.side * stats.halfArc * (1.0f - 2.0f * t);
+	}
+
+	// Pull the blade back to the rest pose.
+	const float t = (progress - 0.7f) / 0.3f;
+	const float restAngle = hand.centerAngle + hand.side * RestSpread;
+	return endAngle + (restAngle - endAngle) * t;
 }
 
 float Sword::handAngle(const Hand& hand, const Vector2& direction) const
 {
 	if (hand.swingTime > 0.0f) return swingAngle(hand);
 	return std::atan2(direction.y, direction.x) + hand.side * RestSpread;
-}
-
-void Sword::onAttack(const AttackContext& context)
-{
-	Hand& hand = hands[nextHand];
-	nextHand = (nextHand + 1) % hands.size();
-
-	hand.centerAngle = std::atan2(context.direction.y, context.direction.x);
-	hand.swingTime = stats.swingDuration;
-	hand.origin = playerHand(context.playerPosition, context.direction, hand.side);
-
-	const float damage = damageOf(context) * stats.damageScale;
-
-	for (Enemy* target : context.targets) {
-		if (target->isDead()) continue;
-
-		if (inCone(hand.origin, context.direction, target->getHitPosition(),
-			target->getHitRadius(), tipOffset, stats.halfArc)) {
-			target->takeDamage(damage);
-		}
-	}
-}
-
-void Sword::onUpdate(float deltaTime, const AttackContext& context)
-{
-	for (Hand& hand : hands) {
-		hand.swingTime = std::max(0.0f, hand.swingTime - deltaTime);
-		hand.origin = playerHand(context.playerPosition, context.direction, hand.side);
-	}
 }
 
 HandPose Sword::getHandPose(const Vector2& playerPosition, const Vector2& direction) const
@@ -176,21 +133,53 @@ void Sword::renderHeld(Engine::Graphics::Renderer& renderer, const Vector2& play
 
 void Sword::renderEffects(Engine::Graphics::Renderer& renderer) const
 {
+	constexpr int steps = 8;
+
+	constexpr float SlashLengthScale = 0.75f;
+	constexpr float SlashWidth = 2.0f;
+	constexpr float SlashArcScale = 0.70f;
+
 	for (const Hand& hand : hands) {
 		if (hand.swingTime <= 0.0f) continue;
 
-		const float startAngle = hand.centerAngle + hand.side * stats.halfArc;
+		const float startAngle =
+			hand.centerAngle +
+			hand.side * stats.halfArc * SlashArcScale;
+
 		const float nowAngle = swingAngle(hand);
 
-		constexpr int steps = 10;
-		for (int i = 0; i < steps; ++i) {
-			const float a0 = startAngle + (nowAngle - startAngle) * i / steps;
-			const float a1 = startAngle + (nowAngle - startAngle) * (i + 1) / steps;
-			const unsigned char alpha = static_cast<unsigned char>(40 + 200 * (i + 1) / steps);
+		const float slashStart = bladeStart * SlashLengthScale;
+		const float slashEnd = bladeEnd * SlashLengthScale;
 
-			const Vector2 p0{ hand.origin.x + std::cos(a0) * tipOffset, hand.origin.y + std::sin(a0) * tipOffset };
-			const Vector2 p1{ hand.origin.x + std::cos(a1) * tipOffset, hand.origin.y + std::sin(a1) * tipOffset };
-			renderer.drawLine(p0, p1, 4.0f, Color{ 200, 230, 255, alpha });
+		for (int i = 0; i < steps; ++i) {
+			const float t0 = static_cast<float>(i) / steps;
+			const float t1 = static_cast<float>(i + 1) / steps;
+
+			const float a0 =
+				startAngle + (nowAngle - startAngle) * t0;
+
+			const float a1 =
+				startAngle + (nowAngle - startAngle) * t1;
+
+			const unsigned char alpha =
+				static_cast<unsigned char>(25 + 105 * t1);
+
+			const Vector2 p0{
+				hand.origin.x + std::cos(a0) * slashEnd,
+				hand.origin.y + std::sin(a0) * slashEnd
+			};
+
+			const Vector2 p1{
+				hand.origin.x + std::cos(a1) * slashEnd,
+				hand.origin.y + std::sin(a1) * slashEnd
+			};
+
+			renderer.drawLine(
+				p0,
+				p1,
+				SlashWidth,
+				Color{ 200, 230, 255, alpha }
+			);
 		}
 	}
 }
